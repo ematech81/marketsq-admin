@@ -63,7 +63,8 @@ export default function ProductForm({ productId, initial, currentStatus }: Props
   const [newParent, setNewParent] = useState("");
   const [categoryBusy, setCategoryBusy] = useState(false);
   const [categoryError, setCategoryError] = useState("");
-  const [needsReview, setNeedsReview] = useState(true);
+  // Whether an ordinary (not 18+) listing from this vendor is checked before it goes live.
+  const [reviewsNew, setReviewsNew] = useState(true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState<"draft" | "active" | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -75,11 +76,14 @@ export default function ProductForm({ productId, initial, currentStatus }: Props
       .then((r) => setCategories(r.categories))
       .catch(() => setCategories([]));
     if (isVendor) {
-      api<{ requireListingApproval: boolean }>("/settings")
-        .then((s) => setNeedsReview(s.requireListingApproval))
-        .catch(() => setNeedsReview(true));
+      api<{ reviewsNew: boolean }>("/vendor/listing-review", { token })
+        .then((s) => setReviewsNew(s.reviewsNew))
+        .catch(() => setReviewsNew(true));
     }
-  }, [isVendor]);
+  }, [isVendor, token]);
+
+  // An 18+ product is always checked first.
+  const needsReview = reviewsNew || v.ageRestricted;
 
   // Adds the category to the shared list (the whole store and every dashboard use it) and picks it.
   async function addCategory() {
@@ -106,21 +110,11 @@ export default function ProductForm({ productId, initial, currentStatus }: Props
 
   const set = <K extends keyof ProductValues>(key: K, value: ProductValues[K]) => setV((p) => ({ ...p, [key]: value }));
 
-  // The key features: one per line, empty lines ignored. At most 8, each up to 200 characters.
-  const featureLines = v.highlights.split("\n").map((l) => l.trim()).filter(Boolean);
-  const tooManyFeatures = featureLines.length > 8;
-  const longFeature = featureLines.find((l) => l.length > 200);
+  // The key features: one per line, empty lines ignored. There is no everyday limit.
+  const featureCount = v.highlights.split("\n").filter((l) => l.trim()).length;
 
   async function save(status: "draft" | "active") {
     if (!formRef.current?.reportValidity()) return;
-    if (tooManyFeatures) {
-      setError(`Key features: you have ${featureLines.length} lines, but the most is 8. Keep the best 8, one per line. Put the rest in the description.`);
-      return;
-    }
-    if (longFeature) {
-      setError(`Key features: each line can be up to 200 characters. This one is ${longFeature.length}: "${longFeature.slice(0, 50)}…"`);
-      return;
-    }
     if (!v.category) {
       setError("Choose a category.");
       return;
@@ -352,15 +346,10 @@ export default function ProductForm({ productId, initial, currentStatus }: Props
               />
               <span className="flex items-baseline justify-between gap-3 text-[13px]">
                 <span className="text-muted">
-                  The main selling points, one short line each (up to 8). For a longer text, use the description. Shown as a bullet list next to the specifications.
+                  The main selling points, one per line. You can paste as many as you like. Shown as a bullet list next to the specifications.
                 </span>
-                <span className={`shrink-0 font-semibold ${tooManyFeatures ? "text-[#B42318]" : "text-muted"}`}>{featureLines.length} of 8</span>
+                <span className="shrink-0 font-semibold text-muted">{featureCount > 0 ? `${featureCount} ${featureCount === 1 ? "feature" : "features"}` : ""}</span>
               </span>
-              {tooManyFeatures && (
-                <span role="alert" className="text-[13px] font-semibold text-[#B42318]">
-                  Too many lines. Remove {featureLines.length - 8}, or move them into the description, before you submit.
-                </span>
-              )}
             </label>
             <p className={sub}>Specifications: facts shown in a table on the product page, such as material, weight or warranty. Google reads these too.</p>
             {v.details.length > 0 && (
@@ -571,10 +560,40 @@ export default function ProductForm({ productId, initial, currentStatus }: Props
             </div>
           </section>
 
+          <section className={card}>
+            <h2 className="mb-1 font-display text-base font-semibold">Age restriction</h2>
+            <label className="mt-3 flex cursor-pointer items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={v.ageRestricted}
+                onChange={(e) => set("ageRestricted", e.target.checked)}
+                className="mt-0.5 size-[18px] shrink-0 accent-accent"
+              />
+              <span>
+                <span className="font-semibold">For adults only (18+)</span>
+                <span className="mt-0.5 block text-[13px] text-muted">
+                  Turn this on for wine, beer, spirits, tobacco and anything else that must not be sold to under-18s. The store shows an 18+ mark, buyers
+                  must confirm they are 18 or older, and the delivery person is told to check ID.
+                </span>
+              </span>
+            </label>
+            {v.ageRestricted && (
+              <p className="mt-3 rounded-sm border border-line bg-[#F8F9FA] p-3 text-[13px] text-[#45474B]">
+                18+ products are always checked by Square Market before they go live, and you cannot remove the mark later without another check.
+              </p>
+            )}
+          </section>
+
           {isVendor && needsReview && (
             <p className="rounded-sm border border-line bg-white p-4 text-[13px] leading-relaxed text-[#45474B]">
-              New products are checked by Square Market before they go live. Changing the name, description, category or photos of a live
-              product sends it back for a quick check. Price and stock changes go live straight away.
+              {v.ageRestricted && !reviewsNew
+                ? "This product is checked by Square Market before it goes live because it is for adults only."
+                : "This product is checked by Square Market before it goes live. Changing the name, description, category or photos of a live product sends it back for a quick check. Price and stock changes go live straight away."}
+            </p>
+          )}
+          {isVendor && !needsReview && (
+            <p className="rounded-sm border border-line bg-white p-4 text-[13px] leading-relaxed text-[#45474B]">
+              Your products go live as soon as you publish them. Square Market can still take a product down if it breaks the rules.
             </p>
           )}
 

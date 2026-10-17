@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { ErrorText } from "@/components/form";
@@ -21,13 +21,18 @@ type Shipment = {
   deliveredBy?: "code" | "customer" | "admin";
   dispute?: { status: "open" | "released" | "refunded"; reason?: string; note?: string };
   earning?: { gross: number; commission: number; deliveryFee: number; net: number; releaseAt?: string; releasedAt?: string; reversedAt?: string };
-  items: { title: string; image?: string; quantity: number; price: number; options: { name: string; value: string }[] }[];
+  items: { title: string; image?: string; ageRestricted?: boolean; quantity: number; price: number; options: { name: string; value: string }[] }[];
 };
 
 type Order = {
   orderNumber: string;
   status: string;
   paymentStatus: string;
+  cancelledAt?: string;
+  cancelledBy?: "customer" | "admin";
+  cancelReason?: string;
+  cancelNote?: string;
+  refund?: { status: "due" | "done"; amount: number; note?: string };
   paymentMethod?: "online" | "cod";
   paidAt?: string;
   createdAt: string;
@@ -82,6 +87,7 @@ export default function OrderPage() {
 
 function Detail() {
   const { orderNumber } = useParams<{ orderNumber: string }>();
+  const router = useRouter();
   const { token } = useAuth();
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState("");
@@ -100,6 +106,56 @@ function Detail() {
     const timer = setTimeout(load, 0);
     return () => clearTimeout(timer);
   }, [load]);
+
+  // Cancels the whole order: every package that has not been delivered. A paid online order then shows a refund to send.
+  async function cancelWhole() {
+    const reason = window.prompt("Why are you cancelling this whole order? The customer will see this reason.", "");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      setError("Give a reason to cancel the order.");
+      return;
+    }
+    setBusyId("order");
+    setError("");
+    try {
+      await api(`/admin/orders/${orderNumber}/cancel`, { method: "POST", token, body: { reason: reason.trim() } });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not cancel the order");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  // The refund has been sent from the KoraPay dashboard.
+  async function markRefunded() {
+    const note = window.prompt("Mark this refund as sent. Add a note, for example the KoraPay reference (optional).", "");
+    if (note === null) return;
+    setBusyId("order");
+    setError("");
+    try {
+      await api(`/admin/orders/${orderNumber}/refund`, { method: "POST", token, body: { note: note.trim() || undefined } });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not mark the refund");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  // Removes a cancelled order for good (only when no refund is owed).
+  async function deleteOrder() {
+    if (!window.confirm("Delete this cancelled order for good? This cannot be undone.")) return;
+    setBusyId("order");
+    setError("");
+    try {
+      await api(`/admin/orders/${orderNumber}`, { method: "DELETE", token });
+      router.push("/orders");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete the order");
+      setBusyId(null);
+    }
+  }
 
   // Settles a problem the customer reported.
   async function settle(s: Shipment, resolution: "release" | "refund") {
@@ -153,6 +209,7 @@ function Detail() {
   if (!order) return error ? <ErrorText message={error} /> : <p className="text-muted">Loading…</p>;
 
   const cod = order.paymentMethod === "cod";
+  const isCancelled = order.status === "Cancelled";
   // A pay-on-delivery order is worked on straight away; the money is collected when it is delivered.
   const unpaid = order.paymentStatus !== "paid" && order.paymentStatus !== "cod";
 
@@ -232,6 +289,42 @@ function Detail() {
       {order.paymentStatus === "pending" && (
         <p className={`${panel} p-4 text-sm`}>This order has not been paid yet, so there is nothing to deliver.</p>
       )}
+      {isCancelled && (
+        <p className={`${panel} p-4 text-sm`}>
+          <strong>Cancelled</strong>
+          {order.cancelledBy ? ` by ${order.cancelledBy === "customer" ? "the customer" : "Square Market"}` : ""}
+          {order.cancelledAt ? ` on ${longDate(order.cancelledAt)}` : ""}.{order.cancelReason ? ` Reason: ${order.cancelReason}.` : ""}
+          {order.cancelNote ? ` Note: ${order.cancelNote}` : ""}
+        </p>
+      )}
+      {order.refund?.status === "due" && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#B42318] bg-[#FEF3F2] p-4 text-sm text-[#B42318]">
+          <span>
+            <strong>Refund due: {naira.format(order.refund.amount)}.</strong> Send it from your KoraPay dashboard, then mark it as refunded so the customer is told.
+          </span>
+          <button
+            type="button"
+            disabled={busyId === "order"}
+            onClick={markRefunded}
+            className="min-h-11 cursor-pointer rounded-sm bg-foreground px-5 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            Mark as refunded
+          </button>
+        </div>
+      )}
+      {order.refund?.status === "done" && (
+        <p className="rounded-sm border border-[#16A34A] bg-[#F0FDF4] p-4 text-sm text-[#14532D]">
+          <strong>Refunded {naira.format(order.refund.amount)}.</strong>
+          {order.refund.note ? ` ${order.refund.note}` : ""}
+        </p>
+      )}
+      {!isCancelled && order.shipments.length > 1 && (
+        <p className="text-[13px] text-[#45474B]">
+          The customer sees <strong>one order</strong>, not one per vendor. Their tracking moves on only when every package has reached that step. Vendors mark
+          their package <strong>packed</strong> to tell you it is ready to collect; you collect it and mark it <strong>shipped</strong> and then{" "}
+          <strong>delivered</strong>.
+        </p>
+      )}
       {order.paymentStatus === "cod" && (
         <p className="rounded-sm border border-accent bg-[#FBEAE4] p-4 text-sm text-[#8A3219]">
           <strong>Pay on delivery.</strong> Collect {naira.format(order.total)} from the customer when it is delivered. This order becomes paid when
@@ -274,6 +367,9 @@ function Detail() {
                       {s.delivery.courierPhone ? `, ${s.delivery.courierPhone}` : ""}
                       {s.delivery.note ? ` (${s.delivery.note})` : ""}
                     </span>
+                  )}
+                  {s.fulfilledBy !== "vendor" && s.status === "packed" && (
+                    <span className="rounded-sm bg-accent px-2 py-0.5 font-semibold text-foreground">Ready to collect from the vendor</span>
                   )}
                   {s.deliveryCode && s.status === "shipped" && (
                     <span>
@@ -376,7 +472,10 @@ function Detail() {
                         )}
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="font-semibold">{i.title}</span>
+                        <span className="font-semibold">
+                          {i.title}
+                          {i.ageRestricted && <span className="ml-2 rounded-sm bg-[#B42318] px-1.5 py-0.5 text-[11px] font-bold text-white">18+ check ID</span>}
+                        </span>
                         {i.options.length > 0 && <span className="text-[13px] text-muted">{i.options.map((o) => `${o.name}: ${o.value}`).join(", ")}</span>}
                         <span className="text-[13px] text-muted">Qty {i.quantity}</span>
                       </span>
@@ -419,6 +518,38 @@ function Detail() {
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
+          {(!isCancelled || order.refund?.status !== "due") && (
+            <section className={`${panel} flex flex-col gap-2 p-6`}>
+              <h2 className={`${h2} mb-1`}>Order actions</h2>
+              {!isCancelled && order.paymentStatus !== "failed" && order.paymentStatus !== "mismatch" && (
+                <>
+                  <button
+                    type="button"
+                    disabled={busyId === "order"}
+                    onClick={cancelWhole}
+                    className="min-h-11 cursor-pointer rounded-sm border border-[#B42318] bg-white px-4 text-sm font-semibold text-[#B42318] hover:bg-[#FEF3F2] disabled:opacity-60"
+                  >
+                    Cancel whole order
+                  </button>
+                  <span className="text-[13px] text-muted">Cancels every package that has not been delivered and puts the items back on sale.</span>
+                </>
+              )}
+              {(isCancelled || order.paymentStatus === "failed") && order.refund?.status !== "due" && (
+                <>
+                  <button
+                    type="button"
+                    disabled={busyId === "order"}
+                    onClick={deleteOrder}
+                    className="min-h-11 cursor-pointer rounded-sm border border-[#C6C6CB] bg-white px-4 text-sm font-semibold hover:border-foreground disabled:opacity-60"
+                  >
+                    Delete order
+                  </button>
+                  <span className="text-[13px] text-muted">Removes it for good. The customer can also take it off their own list.</span>
+                </>
+              )}
+            </section>
+          )}
+
           <section className={`${panel} flex flex-col gap-1.5 p-6`}>
             <h2 className={`${h2} mb-1`}>Customer</h2>
             <span className="text-[15px] font-semibold">{order.user.name}</span>

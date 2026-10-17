@@ -16,6 +16,8 @@ export type ProductValues = {
   images: Photo[];
   // One key feature per line.
   highlights: string;
+  // For adults only (18+).
+  ageRestricted: boolean;
   details: { label: string; value: string }[];
   variants: { name: string; options: string }[];
   seoTitle: string;
@@ -36,6 +38,7 @@ export const emptyProduct: ProductValues = {
   gtin: "",
   images: [],
   highlights: "",
+  ageRestricted: false,
   details: [],
   variants: [],
   seoTitle: "",
@@ -58,6 +61,7 @@ export type ApiProduct = {
   status: "draft" | "pending" | "active" | "rejected";
   images: { url: string; publicId?: string; alt?: string }[];
   highlights?: string[];
+  ageRestricted?: boolean;
   details?: { label: string; value: string }[];
   variants: { name: string; options: string[] }[];
   seoTitle?: string;
@@ -79,6 +83,7 @@ export function fromApi(p: ApiProduct): ProductValues {
     gtin: p.gtin ?? "",
     images: p.images.map((i) => ({ url: i.url, publicId: i.publicId ?? "", alt: i.alt ?? "" })),
     highlights: (p.highlights ?? []).join("\n"),
+    ageRestricted: Boolean(p.ageRestricted),
     details: (p.details ?? []).map((d) => ({ label: d.label, value: d.value })),
     variants: p.variants.map((x) => ({ name: x.name, options: x.options.join(", ") })),
     seoTitle: p.seoTitle ?? "",
@@ -106,6 +111,7 @@ export function toPayload(v: ProductValues, status: "active" | "draft") {
     status,
     images: v.images.map((i) => ({ url: i.url, publicId: i.publicId || undefined, alt: i.alt.trim() })),
     highlights: v.highlights.split("\n").map((l) => l.trim()).filter(Boolean),
+    ageRestricted: v.ageRestricted,
     details: v.details.map((d) => ({ label: d.label.trim(), value: d.value.trim() })).filter((d) => d.label && d.value),
     variants,
     seoTitle: v.seoTitle.trim(),

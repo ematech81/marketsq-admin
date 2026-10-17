@@ -12,7 +12,7 @@ type Shipment = {
   createdAt: string;
   estimatedDelivery?: string;
   itemsTotal: number;
-  items: { title: string; quantity: number; price: number; options: { name: string; value: string }[] }[];
+  items: { title: string; quantity: number; price: number; ageRestricted?: boolean; options: { name: string; value: string }[] }[];
   address: { fullName: string; phone: string; street: string; city: string; state: string; landmark?: string };
   // Who delivers it. 'vendor' means you do: courier details to ship, the customer's code to deliver.
   fulfilledBy: "platform" | "vendor";
@@ -122,7 +122,8 @@ export default function VendorOrders() {
         <p className="rounded-sm border border-line bg-white p-6 text-sm text-[#45474B]">{filter === "open" ? "Nothing to do right now." : "No orders here."}</p>
       ) : (
         rows.map((s) => {
-          const next = NEXT[s.status];
+          // When Square Market delivers, the vendor stops at "packed": Square Market collects it and ships it.
+          const next = s.status === "packed" && s.fulfilledBy !== "vendor" ? undefined : NEXT[s.status];
           const pill = STATUS_TEXT[s.status];
           const mine = s.fulfilledBy === "vendor";
           const underReview = s.dispute?.status === "open";
@@ -154,6 +155,7 @@ export default function VendorOrders() {
                     <li key={n} className="flex justify-between gap-4 py-2">
                       <span>
                         {i.quantity} × {i.title}
+                        {i.ageRestricted && <span className="ml-2 rounded-sm bg-[#B42318] px-1.5 py-0.5 text-[11px] font-bold text-white">18+ check ID</span>}
                         {i.options.length > 0 && <span className="text-muted"> ({i.options.map((o) => `${o.name}: ${o.value}`).join(", ")})</span>}
                       </span>
                       <span className="font-semibold">{naira.format(i.price * i.quantity)}</span>
@@ -258,6 +260,21 @@ export default function VendorOrders() {
                       </button>
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* Packed, and Square Market delivers: it has been told to collect it */}
+              {s.status === "packed" && s.fulfilledBy !== "vendor" && !underReview && (
+                <div className="border-t border-line bg-background px-6 py-4 text-sm text-[#45474B]">
+                  <strong className="text-foreground">Ready.</strong> Square Market has been told this order is ready, and will collect it and ship it to the customer.
+                  <button
+                    type="button"
+                    disabled={busyId === s.id}
+                    onClick={() => change(s, "cancelled")}
+                    className="ml-4 min-h-9 cursor-pointer rounded-sm border border-[#C6C6CB] bg-white px-3 text-[13px] font-semibold text-[#B42318] disabled:opacity-60"
+                  >
+                    Cancel order
+                  </button>
                 </div>
               )}
 

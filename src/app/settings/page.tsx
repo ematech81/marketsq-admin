@@ -10,6 +10,8 @@ type Settings = {
   defaultCommissionRate: number;
   minPayoutAmount: number;
   requireListingApproval: boolean;
+  listingReviewMode: "all" | "smart" | "none";
+  provenAfterApprovals: number;
   codEnabled: boolean;
   codMaxAmount: number;
   payoutHoldDays: number;
@@ -50,7 +52,8 @@ function SettingsForm() {
         body: {
           defaultCommissionRate: Number(f.get("commission")),
           minPayoutAmount: Number(f.get("minPayout")),
-          requireListingApproval: f.get("approval") === "on",
+          listingReviewMode: String(f.get("reviewMode")),
+          provenAfterApprovals: Number(f.get("proven")),
           codEnabled: f.get("cod") === "on",
           codMaxAmount: Number(f.get("codMax")),
           payoutHoldDays: Number(f.get("holdDays")),
@@ -98,16 +101,42 @@ function SettingsForm() {
             hint="A vendor cannot ask to be paid less than this."
             required
           />
-          <label className="flex items-start gap-3 text-sm">
-            <input type="checkbox" name="approval" defaultChecked={settings.requireListingApproval} className="mt-0.5 size-[18px] accent-accent" />
-            <span>
-              <span className="font-medium">Check vendor products before they go live</span>
-              <span className="block text-[13px] text-muted">
-                When on, a vendor&apos;s new product, or a changed title, description, category or photo, waits for your approval.
-                Price and stock changes go live straight away.
-              </span>
-            </span>
-          </label>
+          <fieldset className="flex flex-col gap-3 border-0 p-0">
+            <legend className="mb-1 font-display text-lg font-semibold">Checking vendors&apos; products</legend>
+            {(
+              [
+                { value: "all", title: "Check every product (recommended)", body: "Every new product, and every change to a name, description, category or photo, waits for your approval, the way Jumia and Konga do it." },
+                {
+                  value: "smart",
+                  title: "Check new vendors, trust proven ones",
+                  body: "A vendor's products are checked until you have approved enough of them. After that, their new products and changes go live straight away.",
+                },
+                { value: "none", title: "Let vendors publish directly", body: "Products go live as soon as the vendor publishes them. You can still take a product down." },
+              ] as const
+            ).map((o) => (
+              <label key={o.value} className="flex cursor-pointer items-start gap-3 rounded-sm border border-[#C6C6CB] p-3.5 text-sm has-[:checked]:border-foreground has-[:checked]:bg-[#F8F9FA]">
+                <input type="radio" name="reviewMode" value={o.value} defaultChecked={settings.listingReviewMode === o.value} className="mt-0.5 size-[18px] accent-accent" />
+                <span>
+                  <span className="font-medium">{o.title}</span>
+                  <span className="block text-[13px] text-muted">{o.body}</span>
+                </span>
+              </label>
+            ))}
+            <Field
+              label="A vendor is proven after (approved products)"
+              name="proven"
+              type="number"
+              min={1}
+              max={50}
+              step={1}
+              defaultValue={settings.provenAfterApprovals}
+              hint={'Only used by the "check new vendors" option. You can also mark one vendor as always checked, or trusted, on the Vendors page.'}
+              required
+            />
+            <p className="text-[13px] text-muted">
+              Products for adults only (18+) are always checked, whichever option you choose. Price and stock changes never need a check.
+            </p>
+          </fieldset>
           <div className="flex flex-col gap-5 border-t border-line pt-5">
             <p className="font-display text-lg font-semibold">When vendors are paid</p>
             <Field

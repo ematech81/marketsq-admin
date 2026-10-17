@@ -18,6 +18,7 @@ type Row = {
   itemCount: number;
   payment?: string;
   dispute?: boolean;
+  refundDue?: boolean;
 };
 
 const TABS = [
@@ -147,6 +148,7 @@ function Orders() {
                       </span>
                       {o.payment && <span className="mt-1 block text-[12px] text-muted">{o.payment}</span>}
                       {o.dispute && <span className="mt-1 block text-[12px] font-semibold text-[#B42318]">Problem reported</span>}
+                      {o.refundDue && <span className="mt-1 block text-[12px] font-semibold text-[#B42318]">Refund due</span>}
                     </td>
                     <td className={td}>
                       <Link

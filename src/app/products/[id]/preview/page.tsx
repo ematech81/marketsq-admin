@@ -18,6 +18,7 @@ type Product = {
   stock: number;
   status: "draft" | "pending" | "active" | "rejected";
   rejectionReason?: string;
+  ageRestricted?: boolean;
   images: { url: string; alt?: string }[];
   brand?: string;
   sku?: string;
@@ -171,6 +172,7 @@ function Preview() {
         <section className="flex min-w-0 flex-1 basis-96 flex-col gap-5">
           <div className="flex flex-col gap-2">
             <span className="text-sm font-semibold text-accent-ink">Sold by {product.vendor?.businessName ?? "Square Market"}</span>
+            {product.ageRestricted && <span className="self-start rounded-sm bg-[#B42318] px-2 py-1 text-xs font-bold text-white">18+ · For adults only</span>}
             <h1 className="text-[32px] leading-[1.15] font-bold tracking-[-0.02em]">{product.title}</h1>
             <span className="text-sm text-muted">
               {product.category?.name}

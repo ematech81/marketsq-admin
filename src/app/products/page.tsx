@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth";
 type Row = {
   _id: string;
   title: string;
+  ageRestricted?: boolean;
   price: number;
   stock: number;
   status: "draft" | "pending" | "active" | "rejected";
@@ -150,7 +151,10 @@ function ProductList() {
                           <span className="flex h-12 w-12 items-center justify-center bg-surface text-xs text-muted">None</span>
                         )}
                         <span>
-                          <span className="font-medium">{r.title}</span>
+                          <span className="font-medium">
+                            {r.title}
+                            {r.ageRestricted && <span className="ml-2 rounded-sm bg-[#B42318] px-1.5 py-0.5 text-[11px] font-bold text-white">18+</span>}
+                          </span>
                           {isAdmin && (
                             <span className="block text-[13px] text-muted">{r.vendor ? `By ${r.vendor.businessName}` : "Your own product"}</span>
                           )}

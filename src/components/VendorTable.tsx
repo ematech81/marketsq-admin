@@ -21,6 +21,7 @@ export type VendorRow = {
   commissionRate?: number | null;
   deliveryMode?: "platform" | "self";
   deliveryLocked?: boolean;
+  listingReview?: "auto" | "always" | "trusted";
   createdAt: string;
   user?: { name: string; email: string; phone: string };
 };
@@ -100,6 +101,31 @@ export default function VendorTable({ rows, onChanged }: { rows: VendorRow[]; on
       onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not change the delivery setting");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  // How this vendor's products are checked: follow the store's setting, always check, or trust them.
+  async function chooseReview(row: VendorRow) {
+    const current = row.listingReview ?? "auto";
+    const answer = window.prompt(
+      `How should products from "${row.businessName}" be checked before they go live?\n\nauto = follow the store setting\nalways = check every product\ntrusted = they publish directly (18+ products are still checked)`,
+      current,
+    );
+    if (answer === null) return;
+    const mode = answer.trim().toLowerCase();
+    if (!["auto", "always", "trusted"].includes(mode)) {
+      setError("Type auto, always or trusted.");
+      return;
+    }
+    setBusyId(row._id);
+    setError("");
+    try {
+      await api(`/admin/vendors/${row._id}/listing-review`, { method: "PATCH", token, body: { mode } });
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not change this");
     } finally {
       setBusyId(null);
     }
@@ -191,6 +217,15 @@ export default function VendorTable({ rows, onChanged }: { rows: VendorRow[]; on
                         className={`${btn} mr-2 border border-[#C6C6CB] bg-white text-foreground`}
                       >
                         Delivery: {v.deliveryMode === "self" ? "themselves" : v.deliveryLocked ? "Square Market (locked)" : "Square Market"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === v._id}
+                        onClick={() => chooseReview(v)}
+                        title="How their products are checked before they go live"
+                        className={`${btn} mr-2 border border-[#C6C6CB] bg-white text-foreground`}
+                      >
+                        Products: {v.listingReview === "always" ? "always checked" : v.listingReview === "trusted" ? "trusted" : "automatic"}
                       </button>
                       <button
                         type="button"
