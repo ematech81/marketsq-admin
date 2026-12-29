@@ -16,6 +16,7 @@ export type VendorRow = {
   idType: string;
   idNumber: string;
   bank: { bankName: string; accountNumber: string; accountName: string };
+  hasIdPhoto?: boolean;
   status: "pending" | "approved" | "rejected" | "suspended";
   rejectionReason?: string;
   commissionRate?: number | null;
@@ -60,6 +61,23 @@ export default function VendorTable({ rows, onChanged }: { rows: VendorRow[]; on
       setError(err instanceof Error ? err.message : "Could not save the decision");
     } finally {
       setBusyId(null);
+    }
+  }
+
+  // The photo is private: the server gives a link that works for a few minutes.
+  async function viewId(row: VendorRow) {
+    // Opened before waiting for the link, or the browser treats it as an unwanted pop-up.
+    const tab = window.open("", "_blank");
+    setError("");
+    try {
+      const { url } = await api<{ url: string }>(`/admin/vendors/${row._id}/id-photo`, { token });
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = url;
+      }
+    } catch (err) {
+      tab?.close();
+      setError(err instanceof Error ? err.message : "Could not open the photo");
     }
   }
 
@@ -163,6 +181,13 @@ export default function VendorTable({ rows, onChanged }: { rows: VendorRow[]; on
                     {ID_LABEL[v.idType] ?? v.idType} {v.idNumber}
                     {v.rcNumber ? ` · RC ${v.rcNumber}` : ""}
                   </span>
+                  {v.hasIdPhoto ? (
+                    <button type="button" onClick={() => viewId(v)} className="min-h-11 cursor-pointer text-[13px] font-semibold underline">
+                      View ID photo
+                    </button>
+                  ) : (
+                    <span className="block text-[13px] text-[#B54708]">No ID photo</span>
+                  )}
                   <span className="block text-[13px] text-muted">
                     {v.bank.bankName} {v.bank.accountNumber} ({v.bank.accountName})
                   </span>

@@ -13,6 +13,7 @@ type Customer = {
   email: string;
   phone: string;
   role: string;
+  status: "active" | "suspended";
   joinedAt: string;
   orders: number;
   spent: number;
@@ -41,6 +42,19 @@ function Customers() {
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
   const [total, setTotal] = useState(0);
+
+  async function setStatus(c: Customer) {
+    const suspending = c.status !== "suspended";
+    if (suspending && !window.confirm(`Suspend ${c.name}? They will be signed out and cannot sign in until you reinstate them.`)) return;
+    const status = suspending ? "suspended" : "active";
+    try {
+      await api(`/admin/customers/${c.id}/status`, { method: "PATCH", token, body: { status } });
+      setRows((all) => all?.map((x) => (x.id === c.id ? { ...x, status } : x)) ?? null);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not change the account");
+    }
+  }
 
   // The server searches every account. It waits for a pause in typing before asking.
   useEffect(() => {
@@ -100,6 +114,7 @@ function Customers() {
                   <th className={th}>Orders</th>
                   <th className={th}>Spent</th>
                   <th className={th}>Last order</th>
+                  <th className={th}>Account</th>
                 </tr>
               </thead>
               <tbody>
@@ -115,6 +130,12 @@ function Customers() {
                     <td className={td}>{c.orders}</td>
                     <td className={`${td} font-display text-base font-bold`}>{naira.format(c.spent)}</td>
                     <td className={`${td} text-[#45474B]`}>{c.lastOrderAt ? day(c.lastOrderAt) : "-"}</td>
+                    <td className={td}>
+                      {c.status === "suspended" && <span className="mr-2 text-xs font-semibold text-[#B42318]">Suspended</span>}
+                      <button type="button" onClick={() => setStatus(c)} className="min-h-11 cursor-pointer rounded-sm border border-[#C6C6CB] bg-white px-3 text-sm font-semibold">
+                        {c.status === "suspended" ? "Reinstate" : "Suspend"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
