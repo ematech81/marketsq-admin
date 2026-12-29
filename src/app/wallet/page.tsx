@@ -29,6 +29,7 @@ const TYPE_LABEL: Record<string, string> = {
   payout: "Payout requested",
   payout_reversal: "Payout returned to wallet",
   refund: "Taken back after a refund",
+  return: "Items returned by a customer",
 };
 
 const PAYOUT_PILL: Record<string, string> = {

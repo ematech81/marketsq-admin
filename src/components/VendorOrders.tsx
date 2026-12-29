@@ -22,6 +22,8 @@ type Shipment = {
   deliveredBy?: "code" | "customer" | "admin";
   codeTriesLeft: number;
   dispute?: { status: "open" | "released" | "refunded"; reason?: string };
+  returnOpen?: boolean;
+  returnedAmount?: number;
   earning?: { net: number; commission: number; releaseAt?: string; releasedAt?: string };
 };
 
@@ -152,6 +154,17 @@ export default function VendorOrders() {
               {underReview && (
                 <p className="border-b border-[#B42318] bg-[#FEF3F2] px-6 py-3 text-sm text-[#B42318]">
                   <strong>The customer reported a problem.</strong> Your earnings for this order are on hold while Square Market looks into it.
+                </p>
+              )}
+
+              {s.returnOpen && (
+                <p className="border-b border-line bg-[#FFF8F5] px-6 py-3 text-sm">
+                  <strong>The customer asked to return something.</strong> Your earnings for this order are on hold until it is settled.
+                </p>
+              )}
+              {s.returnedAmount && (
+                <p className="border-b border-line bg-surface px-6 py-3 text-sm">
+                  Items worth {naira.format(s.returnedAmount)} were returned and refunded. Your earnings were adjusted.
                 </p>
               )}
 

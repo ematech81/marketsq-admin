@@ -13,6 +13,7 @@ const STORE_URL = process.env.NEXT_PUBLIC_STORE_URL ?? "http://localhost:3000";
 const ADMIN_LINKS = [
   { href: "/", label: "Overview" },
   { href: "/orders", label: "Orders" },
+  { href: "/returns", label: "Returns" },
   { href: "/vendors", label: "Vendors" },
   { href: "/customers", label: "Customers" },
   { href: "/products", label: "Products" },
@@ -51,6 +52,7 @@ export default function Shell({ children, adminOnly = false }: { children: React
       ? [
           api<{ vendors: unknown[] }>("/admin/vendors?status=pending", { token }).then((v) => ["/vendors", v.vendors.length] as const),
           api<{ counts: { toConfirm: number } }>("/admin/orders?filter=open", { token }).then((o) => ["/orders", o.counts.toConfirm] as const),
+          api<{ total: number }>("/admin/returns", { token }).then((r) => ["/returns", r.total] as const),
           api<{ payouts: unknown[] }>("/admin/payouts?status=requested", { token }).then((p) => ["/payouts", p.payouts.length] as const),
           api<{ products: unknown[] }>("/admin/products?status=pending", { token }).then((p) => ["/products", p.products.length] as const),
         ]
