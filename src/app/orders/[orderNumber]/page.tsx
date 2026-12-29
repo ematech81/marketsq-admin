@@ -32,7 +32,7 @@ type Order = {
   cancelledBy?: "customer" | "admin";
   cancelReason?: string;
   cancelNote?: string;
-  refund?: { status: "due" | "done"; amount: number; note?: string };
+  refund?: { status: "due" | "done"; amount: number; refunded?: number; note?: string };
   paymentMethod?: "online" | "cod";
   paidAt?: string;
   createdAt: string;
@@ -162,7 +162,7 @@ function Detail() {
     const note = window.prompt(
       resolution === "release"
         ? "Release the vendor's money? Add a short note (optional)."
-        : "Take the vendor's earnings back? You must refund the customer yourself from the KoraPay dashboard. Add a short note (optional).",
+        : "Refund the customer for this package? The vendor is not paid for it, and you send the money from the KoraPay dashboard. Add a short note (optional).",
       "",
     );
     if (note === null) return;
@@ -190,7 +190,7 @@ function Detail() {
     }
     if (
       status === "cancelled" &&
-      !window.confirm("Cancel this shipment? The items go back on sale. If the customer paid online, refund them from your KoraPay dashboard.")
+      !window.confirm("Cancel this shipment? The items go back on sale. If the customer has paid, a refund for this package is recorded for you to send.")
     ) {
       return;
     }
@@ -314,7 +314,7 @@ function Detail() {
       )}
       {order.refund?.status === "done" && (
         <p className="rounded-sm border border-[#16A34A] bg-[#F0FDF4] p-4 text-sm text-[#14532D]">
-          <strong>Refunded {naira.format(order.refund.amount)}.</strong>
+          <strong>Refunded {naira.format(order.refund.refunded ?? order.refund.amount)}.</strong>
           {order.refund.note ? ` ${order.refund.note}` : ""}
         </p>
       )}

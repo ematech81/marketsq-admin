@@ -588,7 +588,7 @@ export default function ProductForm({ productId, initial, currentStatus }: Props
             <p className="rounded-sm border border-line bg-white p-4 text-[13px] leading-relaxed text-[#45474B]">
               {v.ageRestricted && !reviewsNew
                 ? "This product is checked by Square Market before it goes live because it is for adults only."
-                : "This product is checked by Square Market before it goes live. Changing the name, description, category or photos of a live product sends it back for a quick check. Price and stock changes go live straight away."}
+                : "This product is checked by Square Market before it goes live. Changing anything customers can read or see on a live product (name, description, photos, features, options and so on) sends it back for a quick check. Price and stock changes go live straight away."}
             </p>
           )}
           {isVendor && !needsReview && (
