@@ -23,6 +23,8 @@ const ADMIN_LINKS = [
   { href: "/categories", label: "Categories" },
   { href: "/delivery", label: "Delivery fees" },
   { href: "/settings", label: "Settings" },
+  { href: "/activity", label: "Activity log" },
+  { href: "/account", label: "Account security" },
 ];
 
 const VENDOR_LINKS = [
@@ -31,6 +33,7 @@ const VENDOR_LINKS = [
   { href: "/products", label: "Products" },
   { href: "/delivery", label: "Delivery" },
   { href: "/wallet", label: "Wallet" },
+  { href: "/account", label: "Account security" },
 ];
 
 // Wraps every signed-in page: redirects to the login page when there is no session.
@@ -119,6 +122,14 @@ export default function Shell({ children, adminOnly = false }: { children: React
           })}
         </nav>
         <main className="min-w-0 flex-1 px-6 pt-8 pb-14">
+          {isAdmin && !user.twoFactor && pathname !== "/account" && (
+            <p className="mb-6 rounded-sm border border-[#B54708] bg-[#FFFAEB] px-4 py-3 text-sm">
+              <strong>Protect your store.</strong> This account can move money, and a password alone guards it.{" "}
+              <Link href="/account" className="font-semibold underline">
+                Turn on two-step sign-in
+              </Link>
+            </p>
+          )}
           {adminOnly && !isAdmin ? (
             <p className="rounded-sm border border-line bg-white p-6 text-[15px]">This page is for the store owner.</p>
           ) : (

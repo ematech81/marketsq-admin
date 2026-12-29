@@ -3,13 +3,16 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api } from "./api";
 
-export type AdminUser = { id: string; name: string; email: string; role: string };
+export type AdminUser = { id: string; name: string; email: string; role: string; twoFactor?: boolean };
 
 type AuthState = {
   user: AdminUser | null;
   token: string | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  // Resolves to false when the account also needs a code from the authenticator app.
+  signIn: (email: string, password: string, code?: string) => Promise<boolean>;
+  // Carries on with the new sign-in the server issues after a security change.
+  replaceToken: (token: string) => Promise<void>;
   signOut: () => void;
 };
 
@@ -65,15 +68,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user,
     token,
     loading,
-    signIn: async (email, password) => {
-      const res = await api<{ token: string; user: AdminUser }>("/auth/login", {
+    signIn: async (email, password, code) => {
+      const res = await api<{ token: string; user: AdminUser; twoFactorRequired?: boolean }>("/auth/login", {
         method: "POST",
-        body: { email, password },
+        body: { email, password, code },
       });
+      if (res.twoFactorRequired) return false;
       if (res.user.role !== "admin" && res.user.role !== "vendor") throw new Error("This dashboard is for the store owner and approved vendors");
       localStorage.setItem(TOKEN_KEY, res.token);
       setToken(res.token);
       setUser(res.user);
+      return true;
+    },
+    replaceToken: async (next) => {
+      localStorage.setItem(TOKEN_KEY, next);
+      await load(next);
     },
     signOut: clear,
   };

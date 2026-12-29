@@ -10,6 +10,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [needsCode, setNeedsCode] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -17,8 +18,9 @@ export default function LoginPage() {
     setBusy(true);
     setError("");
     try {
-      await signIn(String(form.get("email")), String(form.get("password")));
-      router.replace("/");
+      const code = form.get("code") ? String(form.get("code")) : undefined;
+      if (await signIn(String(form.get("email")), String(form.get("password")), code)) router.replace("/");
+      else setNeedsCode(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -34,6 +36,7 @@ export default function LoginPage() {
         <ErrorText message={error} />
         <Field label="Email" name="email" type="email" autoComplete="email" required />
         <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+        {needsCode && <Field label="Code from your authenticator app" name="code" inputMode="numeric" autoComplete="one-time-code" hint="Or one of your backup codes." required autoFocus />}
         <PrimaryButton type="submit" busy={busy} className="w-full">
           Sign in
         </PrimaryButton>
