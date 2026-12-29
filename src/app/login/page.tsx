@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ErrorText, Field, PrimaryButton } from "@/components/form";
 import { useAuth } from "@/lib/auth";
+import BrandLogo from "@/components/BrandLogo";
 
 export default function LoginPage() {
   const { signIn } = useAuth();
@@ -30,7 +31,9 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto w-full max-w-sm px-6 py-20">
-      <h1 className="text-3xl font-bold">Square Market</h1>
+      <h1 className="mb-4">
+        <BrandLogo className="h-12" />
+      </h1>
       <p className="mb-8 text-muted">Sign in to manage your store</p>
       <form onSubmit={onSubmit} className="space-y-4">
         <ErrorText message={error} />

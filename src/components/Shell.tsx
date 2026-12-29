@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import BrandLogo from "./BrandLogo";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
@@ -73,9 +74,8 @@ export default function Shell({ children, adminOnly = false }: { children: React
     <div className="flex min-h-screen flex-col bg-background">
       <header className="bg-foreground text-white">
         <div className="flex min-h-15 items-center justify-between gap-3 px-6 py-2.5">
-          <Link href="/" className="flex items-center gap-2.5 font-display text-xl font-bold text-white">
-            <span className="inline-block size-3.5 bg-accent" aria-hidden />
-            Square Market
+          <Link href="/" className="flex items-center gap-2.5 text-white">
+            <BrandLogo tone="light" />
             <span className="font-sans text-[13px] font-medium text-[#D5D8DC]">{isAdmin ? "Admin" : "Vendor"}</span>
           </Link>
           <div className="flex items-center gap-4 text-sm">
