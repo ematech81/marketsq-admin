@@ -5,6 +5,7 @@ import Shell from "@/components/Shell";
 import { ErrorText } from "@/components/form";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import Pager from "@/components/Pager";
 
 type Customer = {
   id: string;
@@ -37,28 +38,46 @@ function Customers() {
   const [rows, setRows] = useState<Customer[] | null>(null);
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [total, setTotal] = useState(0);
 
+  // The server searches every account. It waits for a pause in typing before asking.
   useEffect(() => {
-    api<{ customers: Customer[] }>("/admin/customers", { token })
-      .then((r) => setRows(r.customers))
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load customers"));
-  }, [token]);
-
-  const shown = rows?.filter((c) => `${c.name} ${c.email} ${c.phone}`.toLowerCase().includes(q.trim().toLowerCase()));
+    let stale = false;
+    const timer = setTimeout(() => {
+      api<{ customers: Customer[]; pages: number; total: number }>(`/admin/customers?page=${page}&q=${encodeURIComponent(q.trim())}`, { token })
+        .then((r) => {
+          if (stale) return;
+          setRows(r.customers);
+          setPages(r.pages);
+          setTotal(r.total);
+          setError("");
+        })
+        .catch((err) => !stale && setError(err instanceof Error ? err.message : "Could not load customers"));
+    }, 300);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [token, page, q]);
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[32px] font-bold tracking-[-0.02em]">Customers</h1>
-          {rows && <p className="text-sm text-[#45474B]">{rows.length} accounts</p>}
+          {rows && <p className="text-sm text-[#45474B]">{total} {q.trim() ? "matching" : ""} accounts</p>}
         </div>
         <input
           type="search"
           aria-label="Search customers"
           placeholder="Search name, email or phone"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setPage(1);
+          }}
           className="h-11 w-full max-w-xs rounded-sm border border-[#C6C6CB] bg-white px-3.5 text-sm outline-none focus:border-accent"
         />
       </div>
@@ -66,10 +85,10 @@ function Customers() {
       <ErrorText message={error} />
 
       <section className="rounded-sm border border-line bg-white">
-        {shown === undefined ? (
+        {rows === null ? (
           !error && <p className="px-6 py-5 text-sm text-muted">Loading…</p>
-        ) : shown.length === 0 ? (
-          <p className="px-6 py-5 text-sm text-[#45474B]">{rows?.length ? "No one matches that search." : "No customers yet."}</p>
+        ) : rows.length === 0 ? (
+          <p className="px-6 py-5 text-sm text-[#45474B]">{q.trim() ? "No one matches that search." : "No customers yet."}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-180 border-collapse text-sm">
@@ -84,7 +103,7 @@ function Customers() {
                 </tr>
               </thead>
               <tbody>
-                {shown.map((c) => (
+                {rows.map((c) => (
                   <tr key={c.id} className="border-t border-line">
                     <td className={td}>
                       <span className="font-semibold">{c.name}</span>
@@ -103,6 +122,8 @@ function Customers() {
           </div>
         )}
       </section>
+
+      <Pager page={page} pages={pages} onPage={setPage} />
     </div>
   );
 }

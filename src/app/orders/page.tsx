@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { ErrorText } from "@/components/form";
 import VendorOrders from "@/components/VendorOrders";
+import Pager from "@/components/Pager";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -61,16 +62,19 @@ function Orders() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [counts, setCounts] = useState<{ open: number; attention: number } | null>(null);
   const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
 
   const load = useCallback(async () => {
     try {
-      const res = await api<{ orders: Row[]; counts: { open: number; attention: number } }>(`/admin/orders?filter=${filter}`, { token });
+      const res = await api<{ orders: Row[]; counts: { open: number; attention: number }; pages: number }>(`/admin/orders?filter=${filter}&page=${page}`, { token });
       setRows(res.orders);
+      setPages(res.pages);
       setCounts(res.counts);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load orders");
     }
-  }, [token, filter]);
+  }, [token, filter, page]);
 
   useEffect(() => {
     // Deferred one tick so the fetch result is never set during the effect itself.
@@ -89,6 +93,7 @@ function Orders() {
             type="button"
             onClick={() => {
               setRows(null);
+              setPage(1);
               setFilter(t.value);
             }}
             className={`min-h-11 cursor-pointer px-4 text-sm ${
@@ -165,6 +170,8 @@ function Orders() {
           </div>
         )}
       </section>
+
+      <Pager page={page} pages={pages} onPage={setPage} />
     </div>
   );
 }

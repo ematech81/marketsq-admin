@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import Pager from "./Pager";
 import { ErrorText } from "./form";
 
 type Shipment = {
@@ -58,6 +59,8 @@ export default function VendorOrders() {
   const [rows, setRows] = useState<Shipment[] | null>(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
   // Which order is showing the "who is delivering" form, and what has been typed.
   const [shipping, setShipping] = useState<string | null>(null);
   const [courier, setCourier] = useState({ courierName: "", courierPhone: "", note: "" });
@@ -65,11 +68,13 @@ export default function VendorOrders() {
 
   const load = useCallback(async () => {
     try {
-      setRows((await api<{ shipments: Shipment[] }>(`/vendor/orders?filter=${filter}`, { token })).shipments);
+      const res = await api<{ shipments: Shipment[]; pages: number }>(`/vendor/orders?filter=${filter}&page=${page}`, { token });
+      setRows(res.shipments);
+      setPages(res.pages);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load orders");
     }
-  }, [token, filter]);
+  }, [token, filter, page]);
 
   useEffect(() => {
     // Deferred one tick so the fetch result is never set during the effect itself.
@@ -105,6 +110,7 @@ export default function VendorOrders() {
             type="button"
             onClick={() => {
               setRows(null);
+              setPage(1);
               setFilter(t.value);
             }}
             className={`min-h-11 cursor-pointer px-4 text-sm ${filter === t.value ? "bg-foreground font-semibold text-white" : "bg-transparent font-medium"}`}
@@ -325,6 +331,8 @@ export default function VendorOrders() {
           );
         })
       )}
+
+      <Pager page={page} pages={pages} onPage={setPage} />
     </div>
   );
 }
