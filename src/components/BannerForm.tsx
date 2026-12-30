@@ -146,8 +146,11 @@ function ImageSlot({ label, required, hint, value, onChange, upload, ratio, rati
   );
 }
 
+// A vendor's paid banner being designed. Publishing it starts their days, and its link is their product.
+export type Booking = { id: string; days: number; title: string };
+
 // Add or change a home page banner.
-export default function BannerForm({ bannerId, initial }: { bannerId?: string; initial: BannerValues }) {
+export default function BannerForm({ bannerId, booking, initial }: { bannerId?: string; booking?: Booking; initial: BannerValues }) {
   const { token } = useAuth();
   const router = useRouter();
   const [v, setV] = useState<BannerValues>(initial);
@@ -173,18 +176,16 @@ export default function BannerForm({ bannerId, initial }: { bannerId?: string; i
     setSaving(true);
     setError("");
     try {
-      await api(bannerId ? `/admin/banners/${bannerId}` : "/admin/banners", {
-        method: bannerId ? "PUT" : "POST",
-        token,
-        body: {
-          title: v.title.trim(),
-          image: v.image,
-          mobileImage: v.mobileImage ?? undefined,
-          alt: v.alt.trim(),
-          link: v.link.trim(),
-          active: v.active,
-        },
-      });
+      const design = { title: v.title.trim(), image: v.image, mobileImage: v.mobileImage ?? undefined, alt: v.alt.trim() };
+      if (booking) {
+        await api(`/admin/promotions/${booking.id}/publish`, { method: "POST", token, body: design });
+      } else {
+        await api(bannerId ? `/admin/banners/${bannerId}` : "/admin/banners", {
+          method: bannerId ? "PUT" : "POST",
+          token,
+          body: { ...design, link: v.link.trim(), active: v.active },
+        });
+      }
       router.push("/banners");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the banner");
@@ -196,6 +197,11 @@ export default function BannerForm({ bannerId, initial }: { bannerId?: string; i
   return (
     <form onSubmit={save} className="flex max-w-3xl flex-col gap-6">
       <ErrorText message={error} />
+      {booking && (
+        <p className="rounded-sm border border-[#E8C547] bg-[#FFF8DB] p-4 text-sm text-[#5C4A00]">
+          Paid banner for <strong>{booking.title}</strong>. When you publish, it goes on the homepage for {booking.days} days, links to the product, and comes down by itself.
+        </p>
+      )}
 
       <section className={card}>
         <h2 className={h2}>The design</h2>
@@ -253,6 +259,7 @@ export default function BannerForm({ bannerId, initial }: { bannerId?: string; i
             <span className="text-[13px] text-muted">Write the main words on the picture. It is read aloud to people who cannot see it.</span>
           </label>
 
+          {!booking && (
           <div>
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium">Where should a click go? (optional)</span>
@@ -278,7 +285,9 @@ export default function BannerForm({ bannerId, initial }: { bannerId?: string; i
               A page on the store (starting with /, like /products/hisense-washing-machine) or a full address starting with https://. Leave empty if the banner is just a picture.
             </p>
           </div>
+          )}
 
+          {!booking && (
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" checked={v.active} onChange={(e) => set("active", e.target.checked)} className="mt-0.5 size-[18px] accent-accent" />
             <span>
@@ -286,12 +295,13 @@ export default function BannerForm({ bannerId, initial }: { bannerId?: string; i
               <span className="block text-[13px] text-muted">Untick to keep it saved but hidden.</span>
             </span>
           </label>
+          )}
         </div>
       </section>
 
       <div className="flex items-center gap-3">
         <button type="submit" disabled={saving} className="min-h-11 cursor-pointer rounded-sm bg-accent px-6 text-sm font-semibold text-foreground hover:opacity-90 disabled:opacity-60">
-          {saving ? "Saving…" : bannerId ? "Save changes" : "Add banner"}
+          {saving ? "Saving…" : bannerId ? "Save changes" : booking ? "Publish banner" : "Add banner"}
         </button>
         <Link href="/banners" className="inline-flex min-h-11 items-center rounded-sm border border-[#C6C6CB] bg-white px-5 text-sm font-semibold hover:border-foreground">
           Cancel

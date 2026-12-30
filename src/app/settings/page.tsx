@@ -18,6 +18,8 @@ type Settings = {
   newVendorExtraHoldDays: number;
   promotionEnabled: boolean;
   promotionPricePerDay: number;
+  bannerPricePerDay: number;
+  bannerSlots: number;
 };
 
 export default function SettingsPage() {
@@ -62,6 +64,8 @@ function SettingsForm() {
           newVendorExtraHoldDays: Number(f.get("newVendorDays")),
           promotionEnabled: f.get("promo") === "on",
           promotionPricePerDay: Number(f.get("promoPrice")),
+          bannerPricePerDay: Number(f.get("bannerPrice")),
+          bannerSlots: Number(f.get("bannerSlots")),
         },
       });
       setSettings(res.settings);
@@ -202,7 +206,28 @@ function SettingsForm() {
               min={0}
               step={1}
               defaultValue={settings.promotionPricePerDay}
-              hint="Vendors buy 7, 14 or 30 days from their wallet balance."
+              hint="For a Sponsored product. Vendors buy 7, 14 or 30 days, by KoraPay or from their wallet."
+              required
+            />
+            <Field
+              label="Homepage banner price per day (₦)"
+              name="bannerPrice"
+              type="number"
+              min={0}
+              step={1}
+              defaultValue={settings.bannerPricePerDay}
+              hint="You design these banners. The paid days start when you publish."
+              required
+            />
+            <Field
+              label="Paid banners at once"
+              name="bannerSlots"
+              type="number"
+              min={0}
+              max={50}
+              step={1}
+              defaultValue={settings.bannerSlots}
+              hint="The most that can be booked at the same time, up to 50. Use 0 to stop selling them. Fewer slots means each one is seen more."
               required
             />
           </fieldset>

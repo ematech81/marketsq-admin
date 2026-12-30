@@ -15,6 +15,9 @@ type Banner = {
   alt: string;
   link?: string;
   active: boolean;
+  // Set on banners a vendor paid for.
+  promotion?: string;
+  endsAt?: string;
 };
 
 export default function BannersPage() {
@@ -28,7 +31,7 @@ export default function BannersPage() {
 function Banners() {
   const { token } = useAuth();
   const [banners, setBanners] = useState<Banner[] | null>(null);
-  const [max, setMax] = useState(6);
+  const [max, setMax] = useState(10);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -68,7 +71,8 @@ function Banners() {
     return run(banners[i]._id, () => api("/admin/banners-order", { method: "PATCH", token, body: { ids } }));
   };
 
-  const full = (banners?.length ?? 0) >= max;
+  const own = banners?.filter((b) => !b.promotion).length ?? 0;
+  const full = own >= max;
   const showing = banners?.filter((b) => b.active).length ?? 0;
   const small = "min-h-9 cursor-pointer rounded-sm border border-[#C6C6CB] bg-white px-3 text-[13px] font-semibold hover:border-foreground disabled:cursor-not-allowed disabled:opacity-40";
 
@@ -78,11 +82,11 @@ function Banners() {
         <div>
           <h1 className="text-[32px] font-bold tracking-[-0.02em]">Home page banners</h1>
           <p className="mt-1 max-w-xl text-sm text-[#45474B]">
-            The banner at the top of the store moves by itself every 5 seconds. Upload finished designs, for example from Canva, to show new items or promotions. Up to {max} banners.
+            The banner at the top of the store moves by itself every 5 seconds. Upload finished designs, for example from Canva, to show new items or promotions. Up to {max} of your own. Banners vendors pay for are added from the Promotions page and are not counted.
           </p>
         </div>
         {full ? (
-          <span className="rounded-sm border border-line bg-white px-4 py-3 text-sm text-[#45474B]">You have {max} banners. Remove one to add another.</span>
+          <span className="rounded-sm border border-line bg-white px-4 py-3 text-sm text-[#45474B]">You have {max} banners of your own. Remove one to add another.</span>
         ) : (
           <Link href="/banners/new" className="inline-flex min-h-11 items-center rounded-sm bg-accent px-5 text-sm font-semibold text-foreground hover:opacity-90">
             Add hero section
@@ -101,7 +105,8 @@ function Banners() {
       ) : (
         <>
           <p className="text-sm text-[#45474B]">
-            {banners.length} of {max} added · {showing} showing on the home page
+            {own} of {max} of your own · {banners.length - own} paid · {showing} showing on the home page
+            {banners.length - own > 1 && " (paid banners take turns in a new order each visit)"}
           </p>
           <ul className="flex flex-col gap-4">
             {banners.map((b, i) => (
@@ -118,6 +123,11 @@ function Banners() {
                     <span className={`rounded-sm px-2 py-0.5 text-xs font-semibold ${b.active ? "bg-[#DCFCE7] text-[#14532D]" : "bg-surface text-muted"}`}>
                       {b.active ? "Showing" : "Hidden"}
                     </span>
+                    {b.promotion && b.endsAt && (
+                      <span className="rounded-sm bg-[#FFF8DB] px-2 py-0.5 text-xs font-semibold text-[#5C4A00]">
+                        Paid, until {new Date(b.endsAt).toLocaleDateString("en-NG", { day: "numeric", month: "short" })}
+                      </span>
+                    )}
                     {b.mobileImage && <span className="rounded-sm bg-surface px-2 py-0.5 text-xs">Phone picture</span>}
                   </div>
                   <p className="text-[13px] text-[#45474B]">{b.alt}</p>
@@ -129,18 +139,22 @@ function Banners() {
                     <button type="button" className={small} disabled={busyId !== null || i === banners.length - 1} onClick={() => move(i, i + 1)} aria-label={`Move ${b.title} later`}>
                       ↓ Later
                     </button>
-                    <button
+                    {!b.promotion && <button
                       type="button"
                       className={small}
                       disabled={busyId !== null}
                       onClick={() => run(b._id, () => api(`/admin/banners/${b._id}/active`, { method: "PATCH", token, body: { active: !b.active } }))}
                     >
                       {b.active ? "Hide" : "Show"}
-                    </button>
+                    </button>}
                     <Link href={`/banners/${b._id}`} className={`${small} inline-flex items-center`}>
                       Edit
                     </Link>
-                    <button
+                    {b.promotion ? (
+                      <Link href="/promotions" className={`${small} inline-flex items-center`}>
+                        End it on Promotions
+                      </Link>
+                    ) : <button
                       type="button"
                       className={`${small} text-[#B42318]`}
                       disabled={busyId !== null}
@@ -149,7 +163,7 @@ function Banners() {
                       }}
                     >
                       Remove
-                    </button>
+                    </button>}
                   </div>
                 </div>
               </li>

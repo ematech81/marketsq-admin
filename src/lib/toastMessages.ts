@@ -4,8 +4,9 @@ type Body = Record<string, unknown>;
 type Rule = [method: string, path: RegExp, message: string | ((body: Body) => string)];
 
 const RULES: Rule[] = [
-  ["POST", /^\/admin\/promotions$/, "The promotion has started."],
-  ["POST", /^\/vendor\/promotions$/, "Paid from your wallet. Your promotion has started."],
+  ["POST", /^\/admin\/promotions$/, (b) => (b.placement === "banner" ? "Banner booked. Design it to put it on the homepage." : "The promotion has started.")],
+  ["POST", /^\/vendor\/promotions$/, (b) => (b.placement === "banner" ? "Paid from your wallet. We will design your banner and tell you when it is live." : "Paid from your wallet. Your promotion has started.")],
+  ["POST", /^\/admin\/promotions\/[^/]+\/publish$/, "The banner is live on the homepage."],
   ["PATCH", /^\/admin\/promotions\/[^/]+\/cancel$/, "The promotion was ended."],
   ["POST", /^\/auth\/password$/, "Your password was changed. Other devices were signed out."],
   ["POST", /^\/auth\/2fa\/enable$/, "Two-step sign-in is on. Save your backup codes."],

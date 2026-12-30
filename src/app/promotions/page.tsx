@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { ErrorText, Field, PrimaryButton, SelectField } from "@/components/form";
@@ -9,7 +10,8 @@ import { notify } from "@/lib/toast";
 
 type Promotion = {
   id: string;
-  product: { id: string; title: string; image: string | null } | null;
+  product: { id: string; title: string; slug: string; images: string[] } | null;
+  placement: "sponsored" | "banner";
   seller: string;
   days: number;
   startsAt: string;
@@ -18,13 +20,15 @@ type Promotion = {
   refunded: number;
   source: "wallet" | "card" | "admin";
   note?: string;
-  status: "running" | "ended" | "cancelled";
+  status: "waiting" | "running" | "ended" | "cancelled";
   unitsSold: number;
 };
 
 type Data = {
   enabled: boolean;
   pricePerDay: number;
+  bannerPricePerDay: number;
+  bannerSlotsLeft: number;
   products: { id: string; title: string }[];
   promotions: Promotion[];
   durations?: number[]; // vendor
@@ -35,7 +39,34 @@ type Data = {
 const naira = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 });
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
 const panel = "rounded-sm border border-line bg-white p-6";
-const PILL = { running: "bg-[#ECFDF3] text-[#166534]", ended: "bg-surface text-muted", cancelled: "bg-[#FEF3F2] text-[#B42318]" };
+// Cloudinary sends a picture as a file to save when "fl_attachment" is in its address.
+const asDownload = (url: string) => url.replace("/upload/", "/upload/fl_attachment/");
+
+// Saves every photo of a product, one after another, for designing its banner.
+function downloadPhotos(urls: string[]) {
+  urls.forEach((url, i) => {
+    setTimeout(() => {
+      const a = document.createElement("a");
+      a.href = asDownload(url);
+      a.download = "";
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }, i * 500);
+  });
+}
+
+async function copyLink(slug: string) {
+  try {
+    await navigator.clipboard.writeText(`/products/${slug}`);
+    notify("Link copied. Paste it in a banner's link box.");
+  } catch {
+    notify(`Could not copy. The link is /products/${slug}`, "error");
+  }
+}
+
+const PILL = { waiting: "bg-[#FFF8DB] text-[#5C4A00]", running: "bg-[#ECFDF3] text-[#166534]", ended: "bg-surface text-muted", cancelled: "bg-[#FEF3F2] text-[#B42318]" };
 
 export default function PromotionsPage() {
   return (
@@ -55,6 +86,7 @@ function Promotions() {
   const [busy, setBusy] = useState(false);
   const [days, setDays] = useState(7);
   const [method, setMethod] = useState<"card" | "wallet">("card");
+  const [placement, setPlacement] = useState<"sponsored" | "banner">("sponsored");
 
   const load = useCallback(
     () =>
@@ -72,11 +104,17 @@ function Promotions() {
     // KoraPay adds its own "reference" to the address, sometimes with a second "?", so only the first part is ours.
     const reference = new URLSearchParams(window.location.search).get("pay")?.split("?")[0];
     if (!reference || !token || isAdmin) return;
-    api<{ status: string; outcome?: "started" | "wallet" }>("/vendor/promotions/confirm", { method: "POST", token, body: { reference } })
+    api<{ status: string; outcome?: "started" | "wallet"; placement?: "sponsored" | "banner" }>("/vendor/promotions/confirm", { method: "POST", token, body: { reference } })
       .then((r) => {
         window.history.replaceState(null, "", "/promotions");
         if (r.status === "paid") {
-          notify(r.outcome === "wallet" ? "Payment received. That product could not be promoted, so the money is in your wallet." : "Payment received. Your promotion has started.");
+          notify(
+            r.outcome === "wallet"
+              ? "Payment received. That product could not be promoted, so the money is in your wallet."
+              : r.placement === "banner"
+                ? "Payment received. We will design your banner and tell you when it is live."
+                : "Payment received. Your promotion has started.",
+          );
         } else if (r.status === "failed") notify("The payment did not go through. You have not been charged for a promotion.", "error");
         else if (r.status === "review") notify("We received a payment that does not match the price. Square Market will check it and contact you.", "error");
         else notify("We are still waiting for KoraPay to confirm your payment. The promotion starts as soon as it does.");
@@ -105,11 +143,11 @@ function Promotions() {
     const f = new FormData(form);
     const productId = String(f.get("product"));
     const length = Number(f.get("days"));
-    const cost = length * data.pricePerDay;
+    const cost = length * perDay;
     if (!isAdmin && !(payWith === "wallet")) {
       setBusy(true);
       setError("");
-      api<{ checkoutUrl: string }>(`${base}/pay`, { method: "POST", token, body: { productId, days: length } })
+      api<{ checkoutUrl: string }>(`${base}/pay`, { method: "POST", token, body: { productId, days: length, placement } })
         .then((r) => window.location.assign(r.checkoutUrl))
         .catch((err) => {
           setError(err instanceof Error ? err.message : "Could not start the payment");
@@ -117,18 +155,27 @@ function Promotions() {
         });
       return;
     }
-    if (!isAdmin && !window.confirm(`Pay ${naira.format(cost)} from your wallet to promote this product for ${length} days?`)) return;
-    const body = isAdmin ? { productId, days: length, price: Number(f.get("price") || 0), note: String(f.get("note") || "") } : { productId, days: length };
+    const where = placement === "banner" ? "on the homepage banner" : "as Sponsored";
+    if (!isAdmin && !window.confirm(`Pay ${naira.format(cost)} from your wallet to show this product ${where} for ${length} days?`)) return;
+    const body = isAdmin
+      ? { productId, placement, days: length, price: Number(f.get("price") || 0), note: String(f.get("note") || "") }
+      : { productId, placement, days: length };
     run(() => api(base, { method: "POST", token, body }).then(() => form.reset()));
   }
 
   function cancel(p: Promotion) {
-    if (!window.confirm(`End the promotion of "${p.product?.title}" now? Unused days paid from a wallet are given back.`)) return;
+    const question =
+      p.status === "waiting"
+        ? `Turn down the banner for "${p.product?.title}"? Anything the vendor paid goes back to their wallet.`
+        : `End the promotion of "${p.product?.title}" now? Unused days the vendor paid for are given back to their wallet.`;
+    if (!window.confirm(question)) return;
     run(() => api(`/admin/promotions/${p.id}/cancel`, { method: "PATCH", token }));
   }
 
   const canStart = data && (isAdmin || data.enabled);
-  const cost = days * (data?.pricePerDay ?? 0);
+  const perDay = (placement === "banner" ? data?.bannerPricePerDay : data?.pricePerDay) ?? 0;
+  const soldOut = placement === "banner" && data?.bannerSlotsLeft === 0;
+  const cost = days * perDay;
   const balance = data?.balance ?? 0;
   const walletCovers = balance >= cost;
   // Free promotions go straight through the wallet route, as there is nothing to pay.
@@ -139,8 +186,9 @@ function Promotions() {
       <div>
         <h1 className="text-[32px] font-bold tracking-[-0.02em]">Promotions</h1>
         <p className="mt-1 max-w-2xl text-sm text-[#45474B]">
-          A promoted product is shown as “Sponsored” on the homepage, the sponsored page, matching search and category results, product pages and checkout.
-          {!isAdmin && " It is only shown while it is in stock."}
+          <strong>Sponsored</strong> shows a product on the homepage, the sponsored page, matching search and category results, product pages and checkout.{" "}
+          <strong>Homepage banner</strong> is a large design at the very top of the store, made by Square Market{isAdmin ? "" : " for you"}. Its paid days start when it goes live.
+          {!isAdmin && " Sponsored products are only shown while in stock."}
         </p>
       </div>
       <ErrorText message={error} />
@@ -151,9 +199,16 @@ function Promotions() {
         <>
           <div className="flex flex-wrap gap-4">
             <div className={`${panel} min-w-52 flex-1`}>
-              <p className="text-sm text-muted">Price per day</p>
+              <p className="text-sm text-muted">Sponsored, per day</p>
               <p className="font-display text-3xl font-bold">{naira.format(data.pricePerDay)}</p>
-              {isAdmin && <p className="mt-1 text-[13px] text-muted">Change it under Settings.</p>}
+              {isAdmin && <p className="mt-1 text-[13px] text-muted">Change prices under Settings.</p>}
+            </div>
+            <div className={`${panel} min-w-52 flex-1`}>
+              <p className="text-sm text-muted">Homepage banner, per day</p>
+              <p className="font-display text-3xl font-bold">{naira.format(data.bannerPricePerDay)}</p>
+              <p className="mt-1 text-[13px] text-muted">
+                {data.bannerSlotsLeft} {data.bannerSlotsLeft === 1 ? "slot" : "slots"} free
+              </p>
             </div>
             {(isAdmin || balance > 0) && (
             <div className={`${panel} min-w-52 flex-1`}>
@@ -171,6 +226,11 @@ function Promotions() {
           ) : (
             <form onSubmit={start} className={`${panel} flex flex-col gap-4`}>
               <h2 className="font-display text-lg font-semibold">Promote a product</h2>
+              <SelectField label="Where to show it" name="placement" value={placement} onChange={(e) => setPlacement(e.target.value as "sponsored" | "banner")}>
+                <option value="sponsored">Sponsored product</option>
+                <option value="banner">Homepage banner</option>
+              </SelectField>
+              {soldOut && <p className="text-sm text-[#B42318]">All banner slots are taken right now. Please try again later.</p>}
               <SelectField label="Product" name="product" required>
                 {data.products.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -188,7 +248,7 @@ function Promotions() {
                 <SelectField label="How long" name="days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
                   {(data.durations ?? []).map((d) => (
                     <option key={d} value={d}>
-                      {d} days, {naira.format(d * data.pricePerDay)}
+                      {d} days, {naira.format(d * perDay)}
                     </option>
                   ))}
                 </SelectField>
@@ -218,8 +278,8 @@ function Promotions() {
                 </fieldset>
               )}
               {!isAdmin && cost > 0 && balance <= 0 && <p className="text-[13px] text-muted">You pay by card or bank transfer on KoraPay’s secure page.</p>}
-              <PrimaryButton type="submit" busy={busy} className="self-start">
-                {isAdmin ? "Start promotion" : `Pay ${naira.format(cost)} and promote`}
+              <PrimaryButton type="submit" busy={busy} disabled={soldOut} className="self-start">
+                {isAdmin ? (placement === "banner" ? "Book banner" : "Start promotion") : `Pay ${naira.format(cost)} and promote`}
               </PrimaryButton>
             </form>
           )}
@@ -229,20 +289,42 @@ function Promotions() {
             {data.promotions.length === 0 && <p className="border-t border-line px-6 py-5 text-sm text-[#45474B]">No promotions yet.</p>}
             {data.promotions.map((p) => (
               <div key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-6 py-4 text-sm">
+                {p.product?.images[0] && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.product.images[0]} alt="" className="size-16 shrink-0 border border-line bg-white object-contain" />
+                )}
                 <div className="min-w-0 flex-1 basis-60">
                   <p className="font-semibold">{p.product?.title ?? "Deleted product"}</p>
                   <p className="text-[13px] text-muted">
                     {isAdmin && `${p.seller} · `}
-                    {date(p.startsAt)} to {date(p.endsAt)} · {naira.format(p.price)}
+                    {p.placement === "banner" ? "Homepage banner" : "Sponsored"} ·{" "}
+                    {p.status === "waiting" || !p.startsAt ? `${p.days} days, not started` : `${date(p.startsAt)} to ${date(p.endsAt)}`} · {naira.format(p.price)}
                     {p.refunded > 0 && ` (${naira.format(p.refunded)} given back)`}
                     {p.note && ` · ${p.note}`}
                   </p>
+                  {isAdmin && p.product && (p.status === "waiting" || p.status === "running") && (
+                    <div className="mt-1 flex flex-wrap gap-x-4">
+                      {p.product.images.length > 0 && (
+                        <button type="button" onClick={() => downloadPhotos(p.product!.images)} className="min-h-9 cursor-pointer text-[13px] font-semibold underline">
+                          Download photos ({p.product.images.length})
+                        </button>
+                      )}
+                      <button type="button" onClick={() => copyLink(p.product!.slug)} className="min-h-9 cursor-pointer text-[13px] font-semibold underline">
+                        Copy link
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <span className="text-[13px] text-muted">{p.unitsSold} sold while promoted</span>
-                <span className={`rounded-sm px-2 py-1 text-[12px] font-semibold capitalize ${PILL[p.status]}`}>{p.status}</span>
-                {isAdmin && p.status === "running" && (
+                {p.status !== "waiting" && <span className="text-[13px] text-muted">{p.unitsSold} sold while promoted</span>}
+                <span className={`rounded-sm px-2 py-1 text-[12px] font-semibold first-letter:uppercase inline-block ${PILL[p.status]}`}>{p.status === "waiting" ? "Waiting for design" : p.status}</span>
+                {isAdmin && p.status === "waiting" && (
+                  <Link href={`/banners/new?booking=${p.id}`} className="inline-flex min-h-11 items-center rounded-sm bg-accent px-4 text-sm font-semibold text-foreground hover:opacity-90">
+                    Design banner
+                  </Link>
+                )}
+                {isAdmin && (p.status === "running" || p.status === "waiting") && (
                   <button onClick={() => cancel(p)} disabled={busy} className="min-h-11 cursor-pointer text-sm font-semibold text-[#B42318] hover:underline">
-                    End now
+                    {p.status === "waiting" ? "Turn down" : "End now"}
                   </button>
                 )}
               </div>
