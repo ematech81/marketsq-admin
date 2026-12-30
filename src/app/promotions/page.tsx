@@ -5,6 +5,7 @@ import Shell from "@/components/Shell";
 import { ErrorText, Field, PrimaryButton, SelectField } from "@/components/form";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { notify } from "@/lib/toast";
 
 type Promotion = {
   id: string;
@@ -51,7 +52,6 @@ function Promotions() {
   const base = isAdmin ? "/admin/promotions" : "/vendor/promotions";
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
-  const [done, setDone] = useState("");
   const [busy, setBusy] = useState(false);
   const [days, setDays] = useState(7);
   const [method, setMethod] = useState<"card" | "wallet">("card");
@@ -76,22 +76,20 @@ function Promotions() {
       .then((r) => {
         window.history.replaceState(null, "", "/promotions");
         if (r.status === "paid") {
-          setDone(r.outcome === "wallet" ? "Payment received. That product could not be promoted, so the money is in your wallet." : "Payment received. Your promotion has started.");
-        } else if (r.status === "failed") setError("The payment did not go through. You have not been charged for a promotion.");
-        else if (r.status === "review") setError("We received a payment that does not match the price. Square Market will check it and contact you.");
-        else setDone("We are still waiting for KoraPay to confirm your payment. The promotion starts as soon as it does.");
+          notify(r.outcome === "wallet" ? "Payment received. That product could not be promoted, so the money is in your wallet." : "Payment received. Your promotion has started.");
+        } else if (r.status === "failed") notify("The payment did not go through. You have not been charged for a promotion.", "error");
+        else if (r.status === "review") notify("We received a payment that does not match the price. Square Market will check it and contact you.", "error");
+        else notify("We are still waiting for KoraPay to confirm your payment. The promotion starts as soon as it does.");
         return load();
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Could not check the payment"));
   }, [token, isAdmin, load]);
 
-  async function run(action: () => Promise<unknown>, message: string) {
+  async function run(action: () => Promise<unknown>) {
     setBusy(true);
     setError("");
-    setDone("");
     try {
       await action();
-      setDone(message);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "That did not work");
@@ -111,7 +109,6 @@ function Promotions() {
     if (!isAdmin && !(payWith === "wallet")) {
       setBusy(true);
       setError("");
-      setDone("");
       api<{ checkoutUrl: string }>(`${base}/pay`, { method: "POST", token, body: { productId, days: length } })
         .then((r) => window.location.assign(r.checkoutUrl))
         .catch((err) => {
@@ -122,12 +119,12 @@ function Promotions() {
     }
     if (!isAdmin && !window.confirm(`Pay ${naira.format(cost)} from your wallet to promote this product for ${length} days?`)) return;
     const body = isAdmin ? { productId, days: length, price: Number(f.get("price") || 0), note: String(f.get("note") || "") } : { productId, days: length };
-    run(() => api(base, { method: "POST", token, body }).then(() => form.reset()), "The promotion has started.");
+    run(() => api(base, { method: "POST", token, body }).then(() => form.reset()));
   }
 
   function cancel(p: Promotion) {
     if (!window.confirm(`End the promotion of "${p.product?.title}" now? Unused days paid from a wallet are given back.`)) return;
-    run(() => api(`/admin/promotions/${p.id}/cancel`, { method: "PATCH", token }), "The promotion was ended.");
+    run(() => api(`/admin/promotions/${p.id}/cancel`, { method: "PATCH", token }));
   }
 
   const canStart = data && (isAdmin || data.enabled);
@@ -147,11 +144,6 @@ function Promotions() {
         </p>
       </div>
       <ErrorText message={error} />
-      {done && (
-        <p role="status" className="text-sm text-[#166534]">
-          {done}
-        </p>
-      )}
 
       {!data ? (
         !error && <p className="text-muted">Loading…</p>
