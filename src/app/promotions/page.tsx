@@ -69,7 +69,8 @@ function Promotions() {
 
   // Back from KoraPay (?pay=<reference>): ask what happened, then tidy the address so a refresh does not ask again.
   useEffect(() => {
-    const reference = new URLSearchParams(window.location.search).get("pay");
+    // KoraPay adds its own "reference" to the address, sometimes with a second "?", so only the first part is ours.
+    const reference = new URLSearchParams(window.location.search).get("pay")?.split("?")[0];
     if (!reference || !token || isAdmin) return;
     api<{ status: string; outcome?: "started" | "wallet" }>("/vendor/promotions/confirm", { method: "POST", token, body: { reference } })
       .then((r) => {
