@@ -15,7 +15,7 @@ type Promotion = {
   endsAt: string;
   price: number;
   refunded: number;
-  source: "wallet" | "admin";
+  source: "wallet" | "card" | "admin";
   note?: string;
   status: "running" | "ended" | "cancelled";
   unitsSold: number;
@@ -54,6 +54,7 @@ function Promotions() {
   const [done, setDone] = useState("");
   const [busy, setBusy] = useState(false);
   const [days, setDays] = useState(7);
+  const [method, setMethod] = useState<"card" | "wallet">("card");
 
   const load = useCallback(
     () =>
@@ -65,6 +66,23 @@ function Promotions() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Back from KoraPay (?pay=<reference>): ask what happened, then tidy the address so a refresh does not ask again.
+  useEffect(() => {
+    const reference = new URLSearchParams(window.location.search).get("pay");
+    if (!reference || !token || isAdmin) return;
+    api<{ status: string; outcome?: "started" | "wallet" }>("/vendor/promotions/confirm", { method: "POST", token, body: { reference } })
+      .then((r) => {
+        window.history.replaceState(null, "", "/promotions");
+        if (r.status === "paid") {
+          setDone(r.outcome === "wallet" ? "Payment received. That product could not be promoted, so the money is in your wallet." : "Payment received. Your promotion has started.");
+        } else if (r.status === "failed") setError("The payment did not go through. You have not been charged for a promotion.");
+        else if (r.status === "review") setError("We received a payment that does not match the price. Square Market will check it and contact you.");
+        else setDone("We are still waiting for KoraPay to confirm your payment. The promotion starts as soon as it does.");
+        return load();
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not check the payment"));
+  }, [token, isAdmin, load]);
 
   async function run(action: () => Promise<unknown>, message: string) {
     setBusy(true);
@@ -88,7 +106,20 @@ function Promotions() {
     const f = new FormData(form);
     const productId = String(f.get("product"));
     const length = Number(f.get("days"));
-    if (!isAdmin && !window.confirm(`Pay ${naira.format(length * data.pricePerDay)} from your wallet to promote this product for ${length} days?`)) return;
+    const cost = length * data.pricePerDay;
+    if (!isAdmin && !(payWith === "wallet")) {
+      setBusy(true);
+      setError("");
+      setDone("");
+      api<{ checkoutUrl: string }>(`${base}/pay`, { method: "POST", token, body: { productId, days: length } })
+        .then((r) => window.location.assign(r.checkoutUrl))
+        .catch((err) => {
+          setError(err instanceof Error ? err.message : "Could not start the payment");
+          setBusy(false);
+        });
+      return;
+    }
+    if (!isAdmin && !window.confirm(`Pay ${naira.format(cost)} from your wallet to promote this product for ${length} days?`)) return;
     const body = isAdmin ? { productId, days: length, price: Number(f.get("price") || 0), note: String(f.get("note") || "") } : { productId, days: length };
     run(() => api(base, { method: "POST", token, body }).then(() => form.reset()), "The promotion has started.");
   }
@@ -99,6 +130,11 @@ function Promotions() {
   }
 
   const canStart = data && (isAdmin || data.enabled);
+  const cost = days * (data?.pricePerDay ?? 0);
+  const balance = data?.balance ?? 0;
+  const walletCovers = balance >= cost;
+  // Free promotions go straight through the wallet route, as there is nothing to pay.
+  const payWith = cost === 0 || (method === "wallet" && walletCovers) ? "wallet" : "card";
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
@@ -126,11 +162,13 @@ function Promotions() {
               <p className="font-display text-3xl font-bold">{naira.format(data.pricePerDay)}</p>
               {isAdmin && <p className="mt-1 text-[13px] text-muted">Change it under Settings.</p>}
             </div>
+            {(isAdmin || balance > 0) && (
             <div className={`${panel} min-w-52 flex-1`}>
               <p className="text-sm text-muted">{isAdmin ? "Earned from promotions" : "Available in your wallet"}</p>
               <p className="font-display text-3xl font-bold">{naira.format((isAdmin ? data.earned : data.balance) ?? 0)}</p>
-              {!isAdmin && <p className="mt-1 text-[13px] text-muted">Promotion is paid from this balance.</p>}
+              {!isAdmin && <p className="mt-1 text-[13px] text-muted">You can pay for promotion from this.</p>}
             </div>
+            )}
           </div>
 
           {!canStart ? (
@@ -162,8 +200,33 @@ function Promotions() {
                   ))}
                 </SelectField>
               )}
+              {!isAdmin && cost > 0 && balance > 0 && (
+                <fieldset className="flex flex-col gap-2 border-0 p-0">
+                  <legend className="mb-1 text-sm font-medium">How to pay</legend>
+                  {(
+                    [
+                      { id: "card", title: "Card or bank transfer (KoraPay)", body: "You will be taken to KoraPay’s secure page.", off: false },
+                      {
+                        id: "wallet",
+                        title: `Wallet (${naira.format(balance)} available)`,
+                        body: walletCovers ? "Taken from your balance straight away." : "Not enough for this length.",
+                        off: !walletCovers,
+                      },
+                    ] as const
+                  ).map((o) => (
+                    <label key={o.id} className={`flex items-start gap-3 rounded-sm border p-3.5 text-sm ${o.off ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${payWith === o.id ? "border-foreground bg-[#F8F9FA]" : "border-[#C6C6CB]"}`}>
+                      <input type="radio" name="method" checked={payWith === o.id} disabled={o.off} onChange={() => setMethod(o.id)} className="mt-0.5 size-[18px] accent-accent" />
+                      <span>
+                        <span className="font-medium">{o.title}</span>
+                        <span className="block text-[13px] text-muted">{o.body}</span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+              {!isAdmin && cost > 0 && balance <= 0 && <p className="text-[13px] text-muted">You pay by card or bank transfer on KoraPay’s secure page.</p>}
               <PrimaryButton type="submit" busy={busy} className="self-start">
-                {isAdmin ? "Start promotion" : `Pay ${naira.format(days * data.pricePerDay)} and promote`}
+                {isAdmin ? "Start promotion" : `Pay ${naira.format(cost)} and promote`}
               </PrimaryButton>
             </form>
           )}
