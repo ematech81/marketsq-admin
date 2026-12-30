@@ -73,12 +73,12 @@ export default function Shell({ children, adminOnly = false }: { children: React
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <header className="bg-foreground text-white">
-        <div className="flex min-h-15 items-center justify-between gap-3 px-6 py-2.5">
-          <Link href="/" className="flex items-center gap-2.5 text-white">
-            <BrandLogo tone="light" />
-            <span className="font-sans text-[13px] font-medium text-[#D5D8DC]">{isAdmin ? "Admin" : "Vendor"}</span>
+        <div className="flex min-h-15 items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+          <Link href="/" className="flex shrink-0 items-center gap-2.5 text-white">
+            <BrandLogo tone="light" className="h-8 sm:h-9" />
+            <span className="hidden font-sans text-[13px] font-medium text-[#D5D8DC] sm:inline">{isAdmin ? "Admin" : "Vendor"}</span>
           </Link>
-          <div className="flex items-center gap-4 text-sm">
+          <div className="flex items-center gap-3 text-sm whitespace-nowrap sm:gap-4">
             <NotificationBell />
             <a href={STORE_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-white">
               View store
@@ -90,7 +90,7 @@ export default function Shell({ children, adminOnly = false }: { children: React
               <span className="block max-w-56 truncate text-[13px]">{user.email}</span>
               <span className="block text-[11px] font-semibold tracking-wide text-accent uppercase">{isAdmin ? "Store owner (admin)" : "Vendor account"}</span>
             </span>
-            <span title={user.email} className="flex size-9 items-center justify-center bg-accent text-sm font-bold text-foreground">
+            <span title={user.email} className="hidden size-9 items-center justify-center bg-accent sm:flex text-sm font-bold text-foreground">
               {user.name.charAt(0).toUpperCase()}
             </span>
           </div>
