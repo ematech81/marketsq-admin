@@ -25,6 +25,7 @@ type Check = { ok: boolean; label: string; tip: string };
 export function seoChecks(v: ProductValues): Check[] {
   const effectiveTitle = (v.seoTitle.trim() || `${v.title.trim()} | ${SITE_NAME}`).length;
   const description = v.seoDescription.trim() || plainText(v.description);
+  const tooLong = v.seoDescription.trim().length - 160;
   const photos = v.images.length;
   const described = v.images.filter((i) => i.alt.trim().length >= 5).length;
 
@@ -42,7 +43,7 @@ export function seoChecks(v: ProductValues): Check[] {
     {
       ok: description.length >= 70 && description.length <= 300 && (v.seoDescription.trim() === "" || v.seoDescription.trim().length <= 160),
       label: "Search description is about 70 to 160 characters",
-      tip: "A short summary that makes people want to click. Mention the brand and what makes it useful.",
+      tip: tooLong > 0 ? `Yours is ${tooLong} ${tooLong === 1 ? "character" : "characters"} too long. Shorten it to 160 or fewer.` : "A short summary that makes people want to click. Mention the brand and what makes it useful.",
     },
     {
       ok: photos > 0 && described === photos,

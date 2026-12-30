@@ -28,12 +28,14 @@ const control =
 // Quick ideas for the product details table.
 const DETAIL_IDEAS = ["Material", "Weight", "Size", "Colour", "Capacity", "Warranty", "Power", "Made in"];
 
-function Counter({ value, max, good }: { value: number; max: number; good?: [number, number] }) {
-  const over = value > max;
+// limit: the length the search checklist accepts, when that is shorter than what the box allows.
+function Counter({ value, max, good, limit = max }: { value: number; max: number; good?: [number, number]; limit?: number }) {
+  const over = value > limit;
   const ok = good ? value >= good[0] && value <= good[1] : !over;
   return (
     <span className={`text-[13px] font-normal ${over ? "text-[#B42318]" : ok && value > 0 ? "text-[#166534]" : "text-muted"}`}>
-      {value}/{max}
+      {value}/{limit}
+      {over ? ` · ${value - limit} too long` : ""}
     </span>
   );
 }
@@ -493,7 +495,7 @@ export default function ProductForm({ productId, initial, currentStatus }: Props
               <label className="flex flex-col gap-1.5">
                 <span className="flex items-baseline justify-between text-sm font-medium">
                   <span>Search description</span>
-                  <Counter value={v.seoDescription.length} max={180} good={[70, 160]} />
+                  <Counter value={v.seoDescription.length} max={180} good={[70, 160]} limit={160} />
                 </span>
                 <textarea
                   value={v.seoDescription}
