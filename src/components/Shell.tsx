@@ -20,6 +20,7 @@ const ADMIN_LINKS = [
   { href: "/products", label: "Products" },
   { href: "/earnings", label: "Earnings" },
   { href: "/payouts", label: "Payouts" },
+  { href: "/promotions", label: "Promotions" },
   { href: "/banners", label: "Home banners" },
   { href: "/categories", label: "Categories" },
   { href: "/delivery", label: "Delivery fees" },
@@ -34,6 +35,7 @@ const VENDOR_LINKS = [
   { href: "/products", label: "Products" },
   { href: "/delivery", label: "Delivery" },
   { href: "/wallet", label: "Wallet" },
+  { href: "/promotions", label: "Promote" },
   { href: "/account", label: "Account security" },
 ];
 

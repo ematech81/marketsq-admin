@@ -16,6 +16,8 @@ type Settings = {
   codMaxAmount: number;
   payoutHoldDays: number;
   newVendorExtraHoldDays: number;
+  promotionEnabled: boolean;
+  promotionPricePerDay: number;
 };
 
 export default function SettingsPage() {
@@ -58,6 +60,8 @@ function SettingsForm() {
           codMaxAmount: Number(f.get("codMax")),
           payoutHoldDays: Number(f.get("holdDays")),
           newVendorExtraHoldDays: Number(f.get("newVendorDays")),
+          promotionEnabled: f.get("promo") === "on",
+          promotionPricePerDay: Number(f.get("promoPrice")),
         },
       });
       setSettings(res.settings);
@@ -185,6 +189,23 @@ function SettingsForm() {
               required
             />
           </div>
+          <fieldset className="flex flex-col gap-3 border-0 p-0">
+            <legend className="mb-1 font-display text-lg font-semibold">Paid promotion</legend>
+            <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <input type="checkbox" name="promo" defaultChecked={settings.promotionEnabled} className="mt-0.5 size-[18px] accent-accent" />
+              <span className="font-medium">Let vendors pay to promote their products</span>
+            </label>
+            <Field
+              label="Price per day (₦)"
+              name="promoPrice"
+              type="number"
+              min={0}
+              step={1}
+              defaultValue={settings.promotionPricePerDay}
+              hint="Vendors buy 7, 14 or 30 days from their wallet balance."
+              required
+            />
+          </fieldset>
           <div className="flex items-center gap-4">
             <PrimaryButton type="submit" busy={busy}>
               Save settings

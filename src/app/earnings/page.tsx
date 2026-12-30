@@ -12,6 +12,7 @@ type Earnings = {
   sales: { allTime: number; thisMonth: number; deliveredOrders: number };
   owed: { pending: number; available: number; payoutsRequested: number; payoutsRequestedCount: number };
   openDisputes: number;
+  promotions: number;
   vendors: {
     id: string;
     name: string;
@@ -75,6 +76,7 @@ function EarningsView() {
           <div className="flex flex-wrap gap-4">
             {card("Commission this month", naira.format(data.commission.thisMonth), `Sales this month ${naira.format(data.sales.thisMonth)}`, true)}
             {card("Commission, all time", naira.format(data.commission.allTime), `${data.sales.deliveredOrders} delivered vendor orders, ${naira.format(data.sales.allTime)} in sales`)}
+            {card("Promotions, all time", naira.format(data.promotions), "What vendors paid to be shown as Sponsored.")}
           </div>
 
           <div className="flex flex-wrap gap-4">
