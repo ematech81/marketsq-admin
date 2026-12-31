@@ -113,7 +113,7 @@ function Promotions() {
             r.outcome === "wallet"
               ? "Payment received. That product could not be promoted, so the money is in your wallet."
               : r.placement === "banner"
-                ? "Payment received. We will design your banner and tell you when it is live."
+                ? "Payment received. Your homepage banner is booked."
                 : "Payment received. Your promotion has started.",
           );
         } else if (r.status === "failed") notify("The payment did not go through. You have not been charged for a promotion.", "error");
@@ -164,6 +164,8 @@ function Promotions() {
     run(() => api(base, { method: "POST", token, body }).then(() => form.reset()));
   }
 
+  const publishReady = (p: Promotion) => run(() => api(`/admin/promotions/${p.id}/publish`, { method: "POST", token, body: { ready: true } }));
+
   function cancel(p: Promotion) {
     const question =
       p.status === "waiting"
@@ -191,7 +193,7 @@ function Promotions() {
         <h1 className="text-[32px] font-bold tracking-[-0.02em]">Promotions</h1>
         <p className="mt-1 max-w-2xl text-sm text-[#45474B]">
           <strong>Sponsored</strong> shows a product on the homepage, the sponsored page, matching search and category results, product pages and checkout.{" "}
-          <strong>Homepage banner</strong> is a large design at the very top of the store, made by Square Market{isAdmin ? "" : " for you"}. Its paid days start when it goes live.
+          <strong>Homepage banner</strong> is a large slide at the very top of the store, with the product&apos;s photo and price on a coloured background. Its paid days start when it goes live.
           {!isAdmin && " Sponsored products are only shown while in stock."}
         </p>
       </div>
@@ -325,9 +327,14 @@ function Promotions() {
                 {p.status !== "waiting" && <span className="text-[13px] text-muted">{p.unitsSold} sold while promoted</span>}
                 <span className={`rounded-sm px-2 py-1 text-[12px] font-semibold first-letter:uppercase inline-block ${PILL[p.status]}`}>{p.status === "waiting" ? "Waiting for design" : p.status}</span>
                 {isAdmin && p.status === "waiting" && (
-                  <Link href={`/banners/new?booking=${p.id}`} className="inline-flex min-h-11 items-center rounded-sm bg-accent px-4 text-sm font-semibold text-foreground hover:opacity-90">
-                    Design banner
-                  </Link>
+                  <>
+                    <button type="button" onClick={() => publishReady(p)} disabled={busy} className="min-h-11 cursor-pointer rounded-sm bg-accent px-4 text-sm font-semibold text-foreground hover:opacity-90 disabled:opacity-60">
+                      Publish ready-made
+                    </button>
+                    <Link href={`/banners/new?booking=${p.id}`} className="inline-flex min-h-11 items-center rounded-sm border border-[#C6C6CB] px-4 text-sm font-semibold hover:border-foreground">
+                      Upload own design
+                    </Link>
+                  </>
                 )}
                 {isAdmin && (p.status === "running" || p.status === "waiting") && (
                   <button onClick={() => cancel(p)} disabled={busy} className="min-h-11 cursor-pointer text-sm font-semibold text-[#B42318] hover:underline">

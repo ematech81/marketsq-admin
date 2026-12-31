@@ -10,7 +10,8 @@ import { useAuth } from "@/lib/auth";
 
 type ApiBanner = {
   title: string;
-  image: { url: string; publicId?: string };
+  // Empty on a ready-made design.
+  image?: { url?: string; publicId?: string };
   mobileImage?: { url: string; publicId?: string };
   alt: string;
   link?: string;
@@ -35,7 +36,7 @@ function Editor() {
   useEffect(() => {
     api<{ banner: ApiBanner }>(`/admin/banners/${id}`, { token })
       .then(({ banner: b }) =>
-        setValues({ title: b.title, image: b.image, mobileImage: b.mobileImage ?? null, alt: b.alt, link: b.link ?? "", active: b.active }),
+        setValues({ title: b.title, image: b.image?.url ? { ...b.image, url: b.image.url } : null, mobileImage: b.mobileImage ?? null, alt: b.alt, link: b.link ?? "", active: b.active }),
       )
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load the banner"));
   }, [id, token]);

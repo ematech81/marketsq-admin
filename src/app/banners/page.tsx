@@ -10,7 +10,10 @@ import { useAuth } from "@/lib/auth";
 type Banner = {
   _id: string;
   title: string;
-  image: { url: string };
+  // Empty on a ready-made design, which has a theme and a product instead.
+  image?: { url?: string };
+  theme?: string;
+  product?: { title: string; price: number; images: { url: string }[] } | null;
   mobileImage?: { url: string };
   alt: string;
   link?: string;
@@ -27,6 +30,16 @@ export default function BannersPage() {
     </Shell>
   );
 }
+
+// The colours of the ready-made designs, matching the store.
+const THEMES: Record<string, { name: string; bg: string; text: string }> = {
+  sunset: { name: "Sunset orange", bg: "#D95D39", text: "#FFFFFF" },
+  night: { name: "Night", bg: "#111317", text: "#FFFFFF" },
+  forest: { name: "Forest green", bg: "#14532D", text: "#FFFFFF" },
+  royal: { name: "Royal blue", bg: "#1E2A6B", text: "#FFFFFF" },
+  plum: { name: "Plum", bg: "#5A1D63", text: "#FFFFFF" },
+  cream: { name: "Cream", bg: "#F4E4CF", text: "#111317" },
+};
 
 function Banners() {
   const { token } = useAuth();
@@ -112,8 +125,20 @@ function Banners() {
             {banners.map((b, i) => (
               <li key={b._id} className="flex flex-wrap gap-5 rounded-sm border border-line bg-white p-4">
                 <div className="w-full shrink-0 border border-line bg-surface sm:w-72">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={b.image.url} alt={b.alt} className="block w-full object-cover" style={{ aspectRatio: "1600 / 470" }} />
+                  {b.image?.url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={b.image.url} alt={b.alt} className="block w-full object-cover" style={{ aspectRatio: "1600 / 470" }} />
+                  ) : (
+                    <div className="flex items-center gap-3 px-4" style={{ aspectRatio: "1600 / 470", background: THEMES[b.theme ?? ""]?.bg, color: THEMES[b.theme ?? ""]?.text }}>
+                      {b.product?.images[0] && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={b.product.images[0].url} alt="" className="aspect-square h-3/4 bg-white object-contain" />
+                      )}
+                      <p className="line-clamp-2 text-[13px] font-semibold">
+                        {b.product ? `${b.product.title}, ₦${b.product.price.toLocaleString("en-NG")}` : "Deleted product"}
+                      </p>
+                    </div>
+                  )}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -128,6 +153,7 @@ function Banners() {
                         Paid, until {new Date(b.endsAt).toLocaleDateString("en-NG", { day: "numeric", month: "short" })}
                       </span>
                     )}
+                    {b.theme && !b.image?.url && <span className="rounded-sm bg-surface px-2 py-0.5 text-xs">Ready-made design</span>}
                     {b.mobileImage && <span className="rounded-sm bg-surface px-2 py-0.5 text-xs">Phone picture</span>}
                   </div>
                   <p className="text-[13px] text-[#45474B]">{b.alt}</p>
@@ -147,8 +173,23 @@ function Banners() {
                     >
                       {b.active ? "Hide" : "Show"}
                     </button>}
+                    {b.theme && !b.image?.url && (
+                      <select
+                        aria-label={`Colour of ${b.title}`}
+                        value={b.theme}
+                        disabled={busyId !== null}
+                        onChange={(e) => run(b._id, () => api(`/admin/banners/${b._id}/theme`, { method: "PATCH", token, body: { theme: e.target.value } }))}
+                        className={small}
+                      >
+                        {Object.entries(THEMES).map(([id, t]) => (
+                          <option key={id} value={id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <Link href={`/banners/${b._id}`} className={`${small} inline-flex items-center`}>
-                      Edit
+                      {b.theme && !b.image?.url ? "Upload my own design" : "Edit"}
                     </Link>
                     {b.promotion ? (
                       <Link href="/promotions" className={`${small} inline-flex items-center`}>

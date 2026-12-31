@@ -20,6 +20,7 @@ type Settings = {
   promotionPricePerDay: number;
   bannerPricePerWeek: number;
   bannerSlots: number;
+  bannerAutoPublish: boolean;
 };
 
 export default function SettingsPage() {
@@ -66,6 +67,7 @@ function SettingsForm() {
           promotionPricePerDay: Number(f.get("promoPrice")),
           bannerPricePerWeek: Number(f.get("bannerPrice")),
           bannerSlots: Number(f.get("bannerSlots")),
+          bannerAutoPublish: f.get("bannerAuto") === "on",
         },
       });
       setSettings(res.settings);
@@ -216,7 +218,7 @@ function SettingsForm() {
               min={0}
               step={1}
               defaultValue={settings.bannerPricePerWeek}
-              hint="Vendors buy 1, 2 or 4 weeks. You design these banners, and the paid time starts when you publish."
+              hint="Vendors buy 1, 2 or 4 weeks."
               required
             />
             <Field
@@ -230,6 +232,15 @@ function SettingsForm() {
               hint="The most that can be booked at the same time, up to 50. Use 0 to stop selling them. Fewer slots means each one is seen more."
               required
             />
+            <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <input type="checkbox" name="bannerAuto" defaultChecked={settings.bannerAutoPublish} className="mt-0.5 size-[18px] accent-accent" />
+              <span>
+                <span className="font-medium">Publish paid banners automatically</span>
+                <span className="block text-[13px] text-muted">
+                  They go live at once with a ready-made design. Untick to check each one and publish it yourself; its paid time starts then.
+                </span>
+              </span>
+            </label>
           </fieldset>
           <div className="flex items-center gap-4">
             <PrimaryButton type="submit" busy={busy}>
