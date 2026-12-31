@@ -27,11 +27,12 @@ type Promotion = {
 type Data = {
   enabled: boolean;
   pricePerDay: number;
-  bannerPricePerDay: number;
+  bannerPricePerWeek: number;
   bannerSlotsLeft: number;
   products: { id: string; title: string }[];
   promotions: Promotion[];
   durations?: number[]; // vendor
+  bannerDurations?: number[]; // vendor
   balance?: number; // vendor
   earned?: number; // admin
 };
@@ -143,7 +144,7 @@ function Promotions() {
     const f = new FormData(form);
     const productId = String(f.get("product"));
     const length = Number(f.get("days"));
-    const cost = length * perDay;
+    const cost = priceFor(length);
     if (!isAdmin && !(payWith === "wallet")) {
       setBusy(true);
       setError("");
@@ -173,9 +174,12 @@ function Promotions() {
   }
 
   const canStart = data && (isAdmin || data.enabled);
-  const perDay = (placement === "banner" ? data?.bannerPricePerDay : data?.pricePerDay) ?? 0;
+  // Sponsored is priced per day, a banner per week, and each has its own lengths.
+  const isBanner = placement === "banner";
+  const priceFor = (d: number) => (isBanner ? Math.round((d / 7) * (data?.bannerPricePerWeek ?? 0)) : d * (data?.pricePerDay ?? 0));
+  const lengths = (isBanner ? data?.bannerDurations : data?.durations) ?? [];
   const soldOut = placement === "banner" && data?.bannerSlotsLeft === 0;
-  const cost = days * perDay;
+  const cost = priceFor(days);
   const balance = data?.balance ?? 0;
   const walletCovers = balance >= cost;
   // Free promotions go straight through the wallet route, as there is nothing to pay.
@@ -204,8 +208,8 @@ function Promotions() {
               {isAdmin && <p className="mt-1 text-[13px] text-muted">Change prices under Settings.</p>}
             </div>
             <div className={`${panel} min-w-52 flex-1`}>
-              <p className="text-sm text-muted">Homepage banner, per day</p>
-              <p className="font-display text-3xl font-bold">{naira.format(data.bannerPricePerDay)}</p>
+              <p className="text-sm text-muted">Homepage banner, per week</p>
+              <p className="font-display text-3xl font-bold">{naira.format(data.bannerPricePerWeek)}</p>
               <p className="mt-1 text-[13px] text-muted">
                 {data.bannerSlotsLeft} {data.bannerSlotsLeft === 1 ? "slot" : "slots"} free
               </p>
@@ -226,7 +230,10 @@ function Promotions() {
           ) : (
             <form onSubmit={start} className={`${panel} flex flex-col gap-4`}>
               <h2 className="font-display text-lg font-semibold">Promote a product</h2>
-              <SelectField label="Where to show it" name="placement" value={placement} onChange={(e) => setPlacement(e.target.value as "sponsored" | "banner")}>
+              <SelectField label="Where to show it" name="placement" value={placement} onChange={(e) => {
+                  setPlacement(e.target.value as "sponsored" | "banner");
+                  if (!isAdmin) setDays(7); // the two have different lengths to choose from
+                }}>
                 <option value="sponsored">Sponsored product</option>
                 <option value="banner">Homepage banner</option>
               </SelectField>
@@ -246,9 +253,9 @@ function Promotions() {
                 </>
               ) : (
                 <SelectField label="How long" name="days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-                  {(data.durations ?? []).map((d) => (
+                  {lengths.map((d) => (
                     <option key={d} value={d}>
-                      {d} days, {naira.format(d * perDay)}
+                      {isBanner ? `${d / 7} ${d === 7 ? "week" : "weeks"}` : `${d} days`}, {naira.format(priceFor(d))}
                     </option>
                   ))}
                 </SelectField>

@@ -18,7 +18,7 @@ type Settings = {
   newVendorExtraHoldDays: number;
   promotionEnabled: boolean;
   promotionPricePerDay: number;
-  bannerPricePerDay: number;
+  bannerPricePerWeek: number;
   bannerSlots: number;
 };
 
@@ -64,7 +64,7 @@ function SettingsForm() {
           newVendorExtraHoldDays: Number(f.get("newVendorDays")),
           promotionEnabled: f.get("promo") === "on",
           promotionPricePerDay: Number(f.get("promoPrice")),
-          bannerPricePerDay: Number(f.get("bannerPrice")),
+          bannerPricePerWeek: Number(f.get("bannerPrice")),
           bannerSlots: Number(f.get("bannerSlots")),
         },
       });
@@ -210,13 +210,13 @@ function SettingsForm() {
               required
             />
             <Field
-              label="Homepage banner price per day (₦)"
+              label="Homepage banner price per week (₦)"
               name="bannerPrice"
               type="number"
               min={0}
               step={1}
-              defaultValue={settings.bannerPricePerDay}
-              hint="You design these banners. The paid days start when you publish."
+              defaultValue={settings.bannerPricePerWeek}
+              hint="Vendors buy 1, 2 or 4 weeks. You design these banners, and the paid time starts when you publish."
               required
             />
             <Field
